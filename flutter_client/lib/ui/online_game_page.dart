@@ -362,7 +362,11 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
                   ScoringView(
                       game: game,
                       onGameEnd: _leave,
-                      continueLock: kScoreContinueLock),
+                      reading: game.scoreReading,
+                      onScoreHold: game.setScoreHold,
+                      continueLock: game.scoreReading == null
+                          ? kScoreContinueLock
+                          : Duration.zero),
                 const Positioned(
                     top: 6,
                     left: 0,

@@ -95,6 +95,65 @@ void main() {
     });
   }
 
+  testWidgets('manual Tsumo and its timer share a decision until a retry',
+      (tester) async {
+    final game = OnlineGameController();
+    final sent = <Map<String, dynamic>>[];
+    game.debugOnSend = sent.add;
+    try {
+      final msg = {...tsumoOnOffer(), 'roundId': 'hand', 'decisionId': 1};
+      game.debugReceive(msg);
+      game.humanTsumo();
+      game.debugReceive(msg);
+      game.humanTsumo();
+      await tester.pump(kAutoWinDelay * 2);
+      expect(sent.where(isWin), hasLength(1));
+      expect(game.isHumanTurn, isFalse);
+      game.debugReceive(
+          {'type': 'error', 'code': 'illegal_action', 'decisionId': 1});
+      game.debugReceive({...msg, 'decisionId': 2});
+      expect(game.isHumanTurn, isTrue);
+      game.humanTsumo();
+      expect(sent.where(isWin).map((m) => m['decisionId']), [1, 2]);
+    } finally {
+      game.dispose();
+    }
+  });
+
+  testWidgets('an answered meld offer stays closed until a new decision',
+      (tester) async {
+    final game = OnlineGameController();
+    final sent = <Map<String, dynamic>>[];
+    game.debugOnSend = sent.add;
+    try {
+      final r = table();
+      r.phase = RoundPhase.callOffer;
+      r.pendingDiscardSeat = 3;
+      r.pendingDiscard = Tile(900, TileType.pin5);
+      r.callOptions = [
+        CallOption(0, {CallType.chi, CallType.pon, CallType.kan})
+      ];
+      final msg = {...state(r, 1, 3), 'decisionId': 1, 'roundId': 'first'};
+      game.setAutoPass(true);
+      game.debugReceive(msg);
+      game.debugReceive(msg);
+      expect(game.humanCallOption, isNull);
+      expect(sent.where((m) => m['kind'] == 'pass_call'), hasLength(1));
+      game.debugReceive({...msg, 'roundId': 'second'});
+      expect(sent.where((m) => m['kind'] == 'pass_call'), hasLength(2));
+      game.debugReceive(
+          {...ronOnOffer(), 'roundId': 'second', 'decisionId': 2});
+      expect(game.humanCallOption!.types, contains(CallType.ron));
+      // The server has closed this window. A stale tap sends nothing.
+      game.debugReceive({...msg, 'decisionId': null});
+      game.answerCall(CallType.ron);
+      expect(sent.where(isWin), isEmpty);
+    } finally {
+      game.dispose();
+      await tester.pump(kReplayGap);
+    }
+  });
+
   testWidgets('switching Auto-win off during the pause sends nothing',
       (tester) async {
     final game = OnlineGameController();

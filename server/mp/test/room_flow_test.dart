@@ -23,7 +23,6 @@ TableLoop _fastLoop(Room room) => TableLoop(
       abandonGrace: const Duration(milliseconds: 600),
       continueTimeout: const Duration(milliseconds: 500),
       botTurnPace: Duration.zero,
-      continueLock: Duration.zero,
       callDiscardHold: Duration.zero,
       afterCallPace: Duration.zero,
     );
@@ -184,11 +183,19 @@ void main() {
     expect(result['round']['result'], isNotNull);
 
     if (result['gamePhase'] == 'roundEnd') {
-      a.send({'type': 'continue_round'});
-      final next = await a.waitFor(
-          (m) => m['type'] == 'state' || m['type'] == 'room_state',
-          timeout: const Duration(seconds: 5));
-      expect(next, isNotNull);
+      final id = result['roundId'];
+      b.send({'type': 'score_hold', 'roundId': id, 'hold': true});
+      await a.waitFor((m) =>
+          m['type'] == 'score_reading' && m['reading']['paused'] == true);
+      a.send({'type': 'continue_round', 'roundId': id});
+      await a.waitFor(
+          (m) => m['type'] == 'score_reading' && m['reading']['ready'] == true);
+      // Wait beyond this test table's ordinary 500 ms auto-continue.
+      await Future<void>.delayed(const Duration(milliseconds: 650));
+      expect(a.log.where((m) => m['type'] == 'state' && m['roundId'] != id),
+          isEmpty);
+      b.send({'type': 'continue_round', 'roundId': id});
+      await a.waitFor((m) => m['type'] == 'state' && m['roundId'] != id);
     }
   });
 
@@ -409,6 +416,42 @@ void main() {
     expect(state['callSeconds'], 20);
   });
 
+  test('an old decision cannot consume the replacement discard prompt',
+      () async {
+    final server = await _startServer(RoomManager());
+    addTearDown(server.close);
+    final (a, _) = await startSolo(server.port, 'guest-a');
+    addTearDown(a.close);
+    final state = await a.waitFor((m) =>
+        m['type'] == 'state' &&
+        m['decisionId'] != null &&
+        m['round']['phase'] == 'discarding');
+    final id = state['decisionId'] as int;
+    final hand = state['roundId'];
+    final table =
+        buildRoundFromSnapshot(state['round'], mySeat: state['yourSeat']);
+    final discard = {
+      'type': 'action',
+      'kind': 'discard',
+      'roundId': hand,
+      'decisionId': id,
+      'tileId': table.legalDiscards(0).first.id
+    };
+    // A rejected move reopens the turn with a fresh decision.
+    a.send({...discard, 'tileId': -1});
+    await a
+        .waitFor((m) => m['code'] == 'illegal_action' && m['decisionId'] == id);
+    final retry = await a.waitFor((m) =>
+        m['type'] == 'state' &&
+        m['decisionId'] != null &&
+        m['decisionId'] != id);
+    a.send(discard);
+    await a.waitFor(
+        (m) => m['code'] == 'no_action_expected' && m['decisionId'] == id);
+    a.send({...discard, 'decisionId': retry['decisionId']});
+    await a.waitFor((m) => m['type'] == 'state' && m['discardSerial'] == 1);
+  });
+
   test('a call offer left to run out is passed, with no strike', () async {
     final manager = RoomManager();
     final server = await _startServer(manager,
@@ -418,7 +461,6 @@ void main() {
               callTimeout: const Duration(milliseconds: 150),
               continueTimeout: const Duration(milliseconds: 100),
               botTurnPace: Duration.zero,
-              continueLock: Duration.zero,
               callDiscardHold: Duration.zero,
               afterCallPace: Duration.zero,
             ));
@@ -611,7 +653,6 @@ void main() {
         turnTimeout: const Duration(seconds: 30),
         callTimeout: const Duration(seconds: 5),
         botTurnPace: Duration.zero,
-        continueLock: Duration.zero,
         callDiscardHold: Duration.zero,
         afterCallPace: Duration.zero,
       ),
@@ -875,9 +916,9 @@ void main() {
     expect(manager.find(code)!.seats.where((s) => s!.connected).length, 1);
   });
 
-  test("Continue is held until the score lock is up, and pressing twice is fine",
+  test(
+      "the sole connected human can continue immediately, even when pressed twice",
       () async {
-    const lock = Duration(milliseconds: 800);
     final manager = RoomManager();
     final server = await _startServer(manager,
         loop: (room) => TableLoop(
@@ -886,7 +927,6 @@ void main() {
               callTimeout: const Duration(milliseconds: 500),
               continueTimeout: const Duration(seconds: 30),
               botTurnPace: Duration.zero,
-              continueLock: lock,
             ));
     addTearDown(server.close);
     final (a, _) = await startSolo(server.port, 'guest-a');
@@ -905,9 +945,8 @@ void main() {
 
     await a.waitFor((m) => m['type'] == 'state',
         timeout: const Duration(seconds: 10));
-    // A win also waits out the clients' reveal; a draw only the lock.
     expect(DateTime.now().difference(shownAt),
-        greaterThanOrEqualTo(lock - const Duration(milliseconds: 50)));
+        lessThan(const Duration(seconds: 2)));
     // A second Continue used to complete an already-completed Completer,
     // which threw and came back as "bad request".
     expect(
@@ -927,7 +966,6 @@ void main() {
               turnTimeout: const Duration(seconds: 2),
               callTimeout: const Duration(milliseconds: 500),
               continueTimeout: const Duration(milliseconds: 100),
-              continueLock: Duration.zero,
               botTurnPace: const Duration(milliseconds: 20),
               callDiscardHold: hold,
               afterCallPace: afterCall,
@@ -1371,7 +1409,6 @@ void sichuanRoomMain() {
             callTimeout: const Duration(milliseconds: 200),
             continueTimeout: const Duration(milliseconds: 500),
             botTurnPace: Duration.zero,
-            continueLock: Duration.zero,
             callDiscardHold: Duration.zero,
             afterCallPace: Duration.zero));
     addTearDown(server.close);

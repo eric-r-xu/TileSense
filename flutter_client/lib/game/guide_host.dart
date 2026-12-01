@@ -19,6 +19,16 @@ import 'sfx.dart' show Character;
 /// shared by the live game and the online game so neither has to redefine it.
 enum GamePhase { playing, roundEnd, gameEnd }
 
+/// The server's reading clock for one online result, as seen by this seat.
+typedef ScoreReadingState = ({
+  bool ready,
+  bool paused,
+  bool holding,
+  Duration holdLeft,
+  Duration readingLeft,
+  DateTime receivedAt,
+});
+
 /// Who Auto-Play follows for your seat under riichi: the TileSense guide (the
 /// default), or the Mortal bot, which falls back to the guide for any
 /// decision it can't answer. It also decides which of the two orders the

@@ -1244,11 +1244,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String get scoreNewGame => 'New Game';
 
   @override
-  String get scoreNext => 'Next';
+  String get scoreNext => 'Next winner';
 
   @override
   String scoreContinueLocked(int n) {
     return 'Continue ($n)';
+  }
+
+  @override
+  String get scoreReady => 'Ready';
+
+  @override
+  String get scoreWaiting => 'Waiting for the other players';
+
+  @override
+  String scoreHoldRemaining(int n) {
+    return 'Table paused · up to ${n}s left';
+  }
+
+  @override
+  String get resultFourWinds => 'Four winds · abortive draw';
+
+  @override
+  String scoreDealerRepeat(String wind, int hand, int honba) {
+    return 'Dealer won · $wind $hand repeats · $honba honba';
   }
 
   @override
@@ -1566,10 +1585,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get errorBadRequest => 'bad request';
 
   @override
-  String get errorIllegalAction => 'illegal action for the current turn';
+  String get errorIllegalAction =>
+      'This move is unavailable for your current turn.';
 
   @override
-  String get errorNoActionExpected => 'no action expected right now';
+  String get errorNoActionExpected =>
+      'Your turn or call window has already closed.';
 
   @override
   String get errorGameEnded => 'That game has ended';

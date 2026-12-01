@@ -13,6 +13,7 @@ import 'package:mahjong_core/game_timing.dart';
 
 import 'mortal.dart';
 import 'room.dart';
+import 'score_reading.dart';
 import 'telemetry.dart';
 
 class TableLoop {
@@ -38,7 +39,7 @@ class TableLoop {
     Duration abandonGrace = const Duration(minutes: 5),
     Duration? continueTimeout,
     Duration botTurnPace = const Duration(milliseconds: 900),
-    Duration continueLock = kScoreContinueLock,
+    Duration scoreHoldLimit = kScoreHoldLimit,
     Duration callDiscardHold = kBotCallHold,
     Duration? afterCallPace,
     MpTelemetry? telemetry,
@@ -57,7 +58,7 @@ class TableLoop {
         _abandonGrace = abandonGrace,
         _continueTimeout = continueTimeout,
         _botTurnPace = botTurnPace,
-        _continueLock = continueLock,
+        _scoreHoldLimit = scoreHoldLimit,
         _callDiscardHold = callDiscardHold,
         _afterCallPace =
             afterCallPace ?? kCallPause + const Duration(milliseconds: 700),
@@ -112,10 +113,10 @@ class TableLoop {
   /// is abandoned, so a player who left by accident can still rejoin.
   final Duration _abandonGrace;
 
-  /// How long the table waits for any player to click "next hand" at a round
+  /// How long the table waits for all connected humans to be ready at a round
   /// end before dealing it automatically (covers a room with no connected
   /// humans left, or everyone simply forgetting to click).
-  /// Defaults to 25 seconds per score page, plus the winning call's bubble.
+  /// Defaults to 20 seconds per score page, plus the winning call's bubble.
   final Duration? _continueTimeout;
 
   /// How long to sit on a bot's automatic discard before broadcasting it —
@@ -127,9 +128,7 @@ class TableLoop {
   /// answers a call doesn't stand out against its usual one.
   final Duration _botTurnPace;
 
-  /// How long after the score panel appears before anyone's Continue counts,
-  /// so one player can't skip the scores before the others have read them.
-  final Duration _continueLock;
+  final Duration _scoreHoldLimit;
 
   /// The least time a discard is on the table before a chi / pon / kan takes
   /// it. With only bots able to call, the call resolves the instant the
@@ -185,14 +184,12 @@ class TableLoop {
   DateTime? _nextTurnShownAt;
 
   final Map<int, Completer<Map<String, dynamic>?>> _pending = {};
+  final Map<int, int> _decisionIds = {};
   final Map<int, Timer> _disconnectTimers = {};
   final Map<int, int> _timeoutStrikes = {};
-  Completer<void>? _continueWaiter;
-
-  /// When a player's Continue starts counting this round end (see
-  /// [_continueLock]); one pressed earlier is held until then.
-  DateTime? _continueOpensAt;
-  Timer? _earlyContinue;
+  ScoreReading? _scoreReading;
+  Iterable<int> get _connectedHumans => _playedSeats.where(
+      (seat) => !isBotControlled(seat) && room.seats[seat]?.connected == true);
 
   bool _ended = false;
   bool _started = false;
@@ -390,21 +387,25 @@ class TableLoop {
     // Shown to the humans as the clock on the suit prompt.
     final deadline = DateTime.now().add(_turnTimeout);
     _actionDeadline = deadline;
-    _broadcastState();
-    await Future.wait([
+    final answers = Future.wait([
       for (var seat = 0; seat < 4; seat++)
         if (!round.hasDeclaredVoidSuit(seat)) _awaitVoidSuit(seat, deadline),
     ]);
+    _broadcastState();
+    await answers;
     _actionDeadline = null;
   }
 
   /// One human seat's void-suit answer. Applies it and tells the table, so the
   /// others see who is still choosing.
   Future<void> _awaitVoidSuit(int seat, DateTime deadline) async {
+    var retry = false;
     while (true) {
       final left = deadline.difference(DateTime.now());
-      final action =
-          await _awaitHumanAction(seat, left.isNegative ? Duration.zero : left);
+      final answer =
+          _awaitHumanAction(seat, left.isNegative ? Duration.zero : left);
+      if (retry) _sendStateTo(seat);
+      final action = await answer;
       if (_ended || !round.awaitingVoidSuit || round.hasDeclaredVoidSuit(seat)) {
         return;
       }
@@ -421,7 +422,8 @@ class TableLoop {
         _broadcastState();
         return;
       }
-      room.sendError(seat, 'illegal_action', 'name a suit: 0, 1 or 2');
+      _rejectAction(seat, action, 'illegal_action', 'name a suit: 0, 1 or 2');
+      retry = true;
     }
   }
 
@@ -442,10 +444,11 @@ class TableLoop {
     final deadline = carried ?? DateTime.now().add(_turnTimeout);
     while (true) {
       _actionDeadline = deadline;
-      _broadcastState();
       final left = deadline.difference(DateTime.now());
-      final action =
-          await _awaitHumanAction(seat, left.isNegative ? Duration.zero : left);
+      final answer =
+          _awaitHumanAction(seat, left.isNegative ? Duration.zero : left);
+      _broadcastState();
+      final action = await answer;
       if (_ended) return;
       _actionDeadline = null;
       if (action == null) {
@@ -458,7 +461,8 @@ class TableLoop {
         _timeoutStrikes[seat] = 0;
         return;
       }
-      room.sendError(seat, 'illegal_action', 'illegal action for the current turn');
+      _rejectAction(seat, action, 'illegal_action',
+          'illegal action for the current turn');
     }
   }
 
@@ -715,10 +719,11 @@ class TableLoop {
       _callDeadline = now.add(_callTimeout);
       _nextTurnDeadline = now.add(_turnTimeout);
       _nextTurnShownAt = now;
-      _broadcastState();
-      final answers = await Future.wait([
+      final pendingAnswers = Future.wait([
         for (final seat in humanSeats) _awaitHumanAction(seat, _callTimeout)
       ]);
+      _broadcastState();
+      final answers = await pendingAnswers;
       _callDeadline = null;
       if (_ended) return;
       for (var i = 0; i < humanSeats.length; i++) {
@@ -864,56 +869,35 @@ class TableLoop {
       points: _points,
     );
 
-    _broadcastRoundResult(gameOver: gameOver);
-
     if (gameOver) {
+      _broadcastRoundResult(gameOver: true);
       _endMatch('game_end');
       return;
     }
 
-    await _awaitAnyContinue();
-    if (_ended) return;
-    _startRound();
+    final winners = r.winners.length;
+    final reveal = winners == 0 ? Duration.zero : kCallPause + kWinScorePause;
+    final reading = ScoreReading(
+        _continueTimeout ?? kScorePageDelay * max(1, winners) + reveal,
+        _scoreHoldLimit,
+        _broadcastReading);
+    _scoreReading = reading;
+    _broadcastRoundResult(gameOver: false);
+    await reading.done;
+    _scoreReading = null;
+    if (!_ended) _startRound();
   }
 
-  Future<void> _awaitAnyContinue() async {
-    final completer = Completer<void>();
-    _continueWaiter = completer;
-    final winners = round.result!.winners;
-    // Clients hold a win's panel back behind the call bubble and the win
-    // pause (see the client's ScoringView); the lock starts when it shows.
-    final revealWait =
-        winners.isEmpty ? Duration.zero : kCallPause + kWinScorePause;
-    _continueOpensAt = DateTime.now().add(revealWait + _continueLock);
-    final timeout = _continueTimeout ??
-        kScorePageDelay * max(1, winners.length) + revealWait;
-    final timer = Timer(timeout, () {
-      if (!completer.isCompleted) completer.complete();
-    });
-    await completer.future;
-    timer.cancel();
-    _earlyContinue?.cancel();
-    _earlyContinue = null;
-    _continueOpensAt = null;
-    _continueWaiter = null;
-  }
-
-  /// A player pressed Continue. Before the lock is up it is held until then
-  /// rather than dropped, so a panel that showed a moment early on one
-  /// client still gets its press honoured. Later presses (several players,
-  /// or one pressing twice) are no-ops.
-  void _requestContinue() {
-    final completer = _continueWaiter;
-    if (completer == null || completer.isCompleted) return;
-    final wait = _continueOpensAt?.difference(DateTime.now()) ?? Duration.zero;
-    if (wait <= Duration.zero) {
-      completer.complete();
-      return;
+  void _broadcastReading() {
+    final reading = _scoreReading;
+    if (reading == null) return;
+    for (final seat in _connectedHumans) {
+      room.seats[seat]!.send?.call({
+        'type': 'score_reading',
+        'roundId': _roundId,
+        'reading': reading.stateFor(seat),
+      });
     }
-    _earlyContinue ??= Timer(wait, () {
-      _earlyContinue = null;
-      if (!completer.isCompleted) completer.complete();
-    });
   }
 
   /// A pure copy of `GameController.rotateAfterRound` — kept here rather than
@@ -975,18 +959,41 @@ class TableLoop {
 
   // --- network I/O ----------------------------------------------------------
 
+  void _rejectAction(
+      int seat, Map<String, dynamic> action, String code, String message) {
+    room.seats[seat]?.send?.call({
+      ...errorFrame(code, message),
+      if (action['decisionId'] is int) 'decisionId': action['decisionId'],
+    });
+  }
+
   /// Called by the connection layer for every `{"type":"action",...}` and
   /// `{"type":"continue_round"}` message from an already-seated player.
   void handleMessage(int seat, Map<String, dynamic> message) {
     final type = message['type'] as String?;
-    if (type == 'continue_round') {
-      _requestContinue();
+    if (type == 'continue_round' || type == 'score_hold') {
+      final reading = _scoreReading;
+      if (reading == null || !_connectedHumans.contains(seat)) return;
+      // Older clients only send an untagged Continue.
+      if ((type == 'score_hold' || message.containsKey('roundId')) &&
+          message['roundId'] != _roundId) return;
+      if (type == 'continue_round') {
+        reading.ready(seat, _connectedHumans);
+      } else if (message['hold'] is bool) {
+        reading.setHolding(seat, message['hold'] as bool);
+      }
       return;
     }
     if (type == 'action') {
       final completer = _pending[seat];
-      if (completer == null || completer.isCompleted) {
-        room.sendError(seat, 'no_action_expected', 'no action expected right now');
+      if (completer == null ||
+          completer.isCompleted ||
+          (message.containsKey('decisionId') &&
+              (message['decisionId'] is! int ||
+                  message['decisionId'] != _decisionIds[seat] ||
+                  message['roundId'] != _roundId))) {
+        _rejectAction(seat, message, 'no_action_expected',
+            'no action expected right now');
         return;
       }
       completer.complete(Map<String, dynamic>.from(message));
@@ -998,6 +1005,7 @@ class TableLoop {
   /// the table isn't stuck waiting the full turn timeout) and starts the
   /// reconnect grace period.
   void handleDisconnect(int seat) {
+    _scoreReading?.disconnect(seat, _connectedHumans);
     final completer = _pending[seat];
     if (completer != null && !completer.isCompleted) completer.complete(null);
     _disconnectTimers[seat]?.cancel();
@@ -1084,8 +1092,7 @@ class TableLoop {
   /// Stops the loop, reports the match's end, and frees the room.
   void _endMatch(String reason) {
     _ended = true;
-    _earlyContinue?.cancel();
-    _earlyContinue = null;
+    _scoreReading?.finish();
     _abandonTimer?.cancel();
     _abandonTimer = null;
     room.phase = RoomPhase.ended;
@@ -1105,6 +1112,7 @@ class TableLoop {
   Future<Map<String, dynamic>?> _awaitHumanAction(
       int seat, Duration timeout) async {
     final completer = Completer<Map<String, dynamic>?>();
+    _decisionIds[seat] = (_decisionIds[seat] ?? 0) + 1;
     _pending[seat] = completer;
     final timer = Timer(timeout, () {
       if (!completer.isCompleted) completer.complete(null);
@@ -1131,6 +1139,10 @@ class TableLoop {
   void _sendStateTo(int seat) {
     final send = room.seats[seat]?.send;
     if (send == null) return;
+    if (_scoreReading != null) {
+      _sendRoundResult(seat, gameOver: false);
+      return;
+    }
     var snapshot = roundSnapshotToJson(round, reveal: (s) => s == seat);
     var deadline = _actionDeadline;
     if (round.phase == RoundPhase.callOffer && !round.finished) {
@@ -1146,6 +1158,9 @@ class TableLoop {
     send({
       'type': 'state',
       'yourSeat': seat,
+      'roundId': _roundId,
+      'decisionId':
+          _pending[seat]?.isCompleted == false ? _decisionIds[seat] : null,
       'gamePhase': 'playing',
       'handInWind': _handNumber,
       'tablePoints': _points,
@@ -1208,21 +1223,25 @@ class TableLoop {
   }
 
   void _broadcastRoundResult({required bool gameOver}) {
-    for (var i = 0; i < 4; i++) {
-      final send = room.seats[i]?.send;
-      if (send == null) continue;
-      send({
-        'type': 'round_result',
-        'yourSeat': i,
-        'gamePhase': gameOver ? 'gameEnd' : 'roundEnd',
-        'handInWind': _handNumber,
-        'tablePoints': _points,
-        'discardSerial': _discardSerial,
-        'lastDiscardSeat': _lastDiscardSeat,
-        'lastDiscardTsumogiri': _lastDiscardTsumogiri,
-        'round': roundSnapshotToJson(round, reveal: (s) => true),
-      });
+    for (final seat in _playedSeats) {
+      _sendRoundResult(seat, gameOver: gameOver);
     }
+  }
+
+  void _sendRoundResult(int seat, {required bool gameOver}) {
+    room.seats[seat]?.send?.call({
+      'type': 'round_result',
+      'yourSeat': seat,
+      'roundId': _roundId,
+      if (_scoreReading != null) 'reading': _scoreReading!.stateFor(seat),
+      'gamePhase': gameOver ? 'gameEnd' : 'roundEnd',
+      'handInWind': _handNumber,
+      'tablePoints': _points,
+      'discardSerial': _discardSerial,
+      'lastDiscardSeat': _lastDiscardSeat,
+      'lastDiscardTsumogiri': _lastDiscardTsumogiri,
+      'round': roundSnapshotToJson(round, reveal: (s) => true),
+    });
   }
 
   TileType? _parseTileType(dynamic v) {

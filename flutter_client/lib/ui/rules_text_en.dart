@@ -155,6 +155,8 @@ class EnRulesText extends RulesText {
                 : const [
                     'A full game (hanchan) is East and South, four hands each; East-only is four hands.',
                     'The dealer repeats after winning, or when ready at an exhaustive draw.',
+                    'Four matching wind tiles on the four uninterrupted opening discards end the hand.',
+                    'Ron on the fourth wind takes priority.',
                     'If nobody has 30,000 points when South 4 passes the dealership, hanchan extends into West.',
                     'In West, the game ends when the dealer passes with someone at 30,000 or more, or when West 4 passes the dealership.',
                     'Dealer repeats take priority, including at West 4.',

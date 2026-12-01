@@ -1220,11 +1220,30 @@ class AppLocalizationsZh extends AppLocalizations {
   String get scoreNewGame => '新对局';
 
   @override
-  String get scoreNext => '下一页';
+  String get scoreNext => '下一位和牌者';
 
   @override
   String scoreContinueLocked(int n) {
     return '继续（$n）';
+  }
+
+  @override
+  String get scoreReady => '已准备';
+
+  @override
+  String get scoreWaiting => '等待其他玩家';
+
+  @override
+  String scoreHoldRemaining(int n) {
+    return '全桌暂停 · 最多剩余$n秒';
+  }
+
+  @override
+  String get resultFourWinds => '四风连打 · 中途流局';
+
+  @override
+  String scoreDealerRepeat(String wind, int hand, int honba) {
+    return '庄家和牌 · $wind$hand局连庄 · $honba本场';
   }
 
   @override
@@ -1536,10 +1555,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get errorBadRequest => '出了点问题，请重试。';
 
   @override
-  String get errorIllegalAction => '现在不能这样操作。';
+  String get errorIllegalAction => '当前回合不能执行此操作。';
 
   @override
-  String get errorNoActionExpected => '还没轮到你。';
+  String get errorNoActionExpected => '当前没有等待你出牌或鸣牌的操作。';
 
   @override
   String get errorGameEnded => '该对局已结束';
@@ -4620,11 +4639,30 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get scoreNewGame => '新對局';
 
   @override
-  String get scoreNext => '下一頁';
+  String get scoreNext => '下一位和牌者';
 
   @override
   String scoreContinueLocked(int n) {
     return '繼續（$n）';
+  }
+
+  @override
+  String get scoreReady => '已準備';
+
+  @override
+  String get scoreWaiting => '等待其他玩家';
+
+  @override
+  String scoreHoldRemaining(int n) {
+    return '全桌暫停 · 最多剩餘$n秒';
+  }
+
+  @override
+  String get resultFourWinds => '四風連打 · 中途流局';
+
+  @override
+  String scoreDealerRepeat(String wind, int hand, int honba) {
+    return '莊家和牌 · $wind$hand局連莊 · $honba本場';
   }
 
   @override
@@ -4936,10 +4974,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get errorBadRequest => '出了點問題，請重試。';
 
   @override
-  String get errorIllegalAction => '現在不能這樣操作。';
+  String get errorIllegalAction => '目前回合不能執行此操作。';
 
   @override
-  String get errorNoActionExpected => '還沒輪到你。';
+  String get errorNoActionExpected => '目前沒有等待你出牌或鳴牌的操作。';
 
   @override
   String get errorGameEnded => '該對局已結束';

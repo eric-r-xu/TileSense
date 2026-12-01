@@ -7,6 +7,8 @@ import 'package:mahjong_core/wall.dart';
 import 'package:tilesense/game/call_callout.dart';
 import 'package:tilesense/game/game_controller.dart';
 import 'package:tilesense/game/sfx.dart';
+import 'package:tilesense/game/online_game_controller.dart';
+import 'package:mahjong_core/protocol.dart';
 import 'package:tilesense/main.dart' show kDesignSize;
 import 'package:tilesense/ui/scoring_view.dart';
 import 'package:tilesense/ui/tile_face.dart';
@@ -26,6 +28,8 @@ void main() {
       WidgetTester tester, Future<void> Function(_ScoreGame) check,
       {List<int> winners = const [],
       bool call = true,
+      bool gameOver = false,
+      VoidCallback? onGameEnd,
       Duration continueLock = Duration.zero}) async {
     Sfx.i.enabled = false;
     final game = _ScoreGame();
@@ -37,7 +41,7 @@ void main() {
         pointDeltas: const {},
         label: 'Round result',
       );
-    game.phase = GamePhase.roundEnd;
+    game.phase = gameOver ? GamePhase.gameEnd : GamePhase.roundEnd;
     await tester.binding.setSurfaceSize(kDesignSize);
     try {
       if (call) {
@@ -45,10 +49,12 @@ void main() {
       } else {
         CallCallout.i.clear();
       }
-      await tester.pumpWidget(
-          MaterialApp(
-              home: Scaffold(
-                  body: ScoringView(game: game, continueLock: continueLock))));
+      await tester.pumpWidget(MaterialApp(
+          home: Scaffold(
+              body: ScoringView(
+                  game: game,
+                  onGameEnd: onGameEnd,
+                  continueLock: continueLock))));
       await check(game);
     } finally {
       game.dispose();
@@ -168,7 +174,7 @@ void main() {
         (game) async {
       // The win pause first, then the panel; Next pages straight away.
       await tester.pump(kWinScorePause);
-      expect(find.text('Next'), findsOneWidget);
+      expect(find.text('Next winner'), findsOneWidget);
       await tester.tap(find.byKey(const Key('scoreContinue')));
       await tester.pump();
       expect(find.text('Round result  (2 / 2)'), findsOneWidget);
@@ -176,6 +182,98 @@ void main() {
       expect(find.textContaining('Continue ('), findsOneWidget);
       expect(game.continues, 0);
     }, winners: [0, 1]);
+  });
+
+  testWidgets('final double Ron pages before leaving the room', (tester) async {
+    var exits = 0;
+    await withScores(tester,
+        winners: [1, 2],
+        call: false,
+        gameOver: true,
+        onGameEnd: () => exits++, (game) async {
+      await tester.pump(kWinScorePause);
+      await tester.ensureVisible(find.text('Next winner'));
+      await tester.tap(find.text('Next winner'));
+      await tester.pump();
+      expect(find.textContaining('(2 / 2)'), findsOneWidget);
+      expect(exits, 0);
+      await tester.tap(find.text('Leave room'));
+      expect(exits, 1);
+    });
+  });
+
+  testWidgets(
+      'online Pause holds the score and Continue immediately marks ready',
+      (tester) async {
+    final game = OnlineGameController();
+    final sent = <Map<String, dynamic>>[];
+    game.debugOnSend = sent.add;
+    final round = Round(
+        seed: 5,
+        dealer: 0,
+        roundWind: Wind.south,
+        honba: 0,
+        startingPoints: List.filled(4, 25000));
+    round.phase = RoundPhase.finished;
+    round.result = RoundResult(
+        kind: RoundEndKind.ron, winners: [0], pointDeltas: {}, label: 'Ron');
+    final clock = {
+      'ready': false,
+      'holding': false,
+      'paused': false,
+      'holdMs': 60000,
+      'readingMs': 20000
+    };
+    Sfx.i.enabled = false;
+    CallCallout.i.clear();
+    try {
+      game.debugReceive({
+        'type': 'round_result',
+        'roundId': 'south4',
+        'yourSeat': 0,
+        'gamePhase': 'roundEnd',
+        'handInWind': 4,
+        'tablePoints': List.filled(4, 25000),
+        'discardSerial': 19,
+        'lastDiscardSeat': 1,
+        'lastDiscardTsumogiri': false,
+        'reading': clock,
+        'round': roundSnapshotToJson(round, reveal: (_) => true)
+      });
+      await tester.binding.setSurfaceSize(kDesignSize);
+      await tester.pumpWidget(MaterialApp(
+          home: Scaffold(
+              body: AnimatedBuilder(
+                  animation: game,
+                  builder: (_, __) => ScoringView(
+                      game: game,
+                      reading: game.scoreReading,
+                      onScoreHold: game.setScoreHold)))));
+      await tester.pump(CallCallout.flash + kWinScorePause);
+      expect(
+          find.text('Dealer won · South 4 repeats · 1 honba'), findsOneWidget);
+      await tester.tap(find.text('Pause'));
+      await tester.pump();
+      expect(
+          sent.last, {'type': 'score_hold', 'roundId': 'south4', 'hold': true});
+      game.debugReceive({
+        'type': 'score_reading',
+        'roundId': 'south4',
+        'reading': {...clock, 'holding': true, 'paused': true}
+      });
+      await tester.pump(const Duration(seconds: 22));
+      expect(find.textContaining('Table paused'), findsOneWidget);
+      expect(sent.where((m) => m['type'] == 'continue_round'), isEmpty);
+      await tester.tap(find.text('Continue'));
+      await tester.pump();
+      expect(find.text('Ready'), findsOneWidget);
+      expect(sent.last, {'type': 'continue_round', 'roundId': 'south4'});
+    } finally {
+      await tester.pumpWidget(const SizedBox());
+      game.dispose();
+      Sfx.i.enabled = true;
+      await tester.binding.setSurfaceSize(null);
+    }
   });
 
   testWidgets('each winner score page gets its own 20 seconds', (tester) async {

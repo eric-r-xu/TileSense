@@ -141,6 +141,17 @@ void main() {
     }
   });
 
+  test('a burst keeps the actual calls ahead of queued celebration lines', () {
+    final queue = VoicePlaybackQueue()
+      ..add('ron A', VoiceKind.ron)
+      ..add('yeah A', VoiceKind.yeah)
+      ..add('reaction', VoiceKind.acquiescement)
+      ..add('ron B', VoiceKind.ron)
+      ..add('kan', VoiceKind.kan);
+    expect([for (var i = 0; i < 5; i++) queue.take()],
+        ['ron A', 'ron B', 'kan', 'reaction', null]);
+  });
+
   test('every character has a recording for every call line', () {
     // A missing clip is skipped silently at play time, so the only way a gap
     // shows up is a call that never voices. Check the files exist instead.

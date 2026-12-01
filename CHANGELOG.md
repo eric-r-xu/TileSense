@@ -9,6 +9,30 @@ sections below were reconstructed from git history after the fact, purely so
 this file can be navigated — they are not published releases, and a boundary is
 approximate wherever a batch of work spanned more than a day.
 
+## 2026-11-30 — Online score screen, call offers and four winds
+
+- Online score screen: Continue now takes effect at once. The table deals the
+  next hand when every connected human is Ready, or when the server's reading
+  clock runs out. Pause freezes that clock for the whole table (up to one
+  minute per result) instead of only hiding the local countdown. Older clients
+  and servers keep the previous fixed Continue lock.
+- Double or triple Ron: the winner pages are walked with "Next winner", and at
+  game end the last page is reached before "Leave room" appears.
+- A winning dealer's result states that the hand repeats and the honba count.
+  The rule itself is unchanged (no automatic dealer-top stopping).
+- Chi / pon / kan offers no longer flash back for an instant after Auto-pass
+  or a button press: the server tags each offer with a decision id, and the
+  client ignores a snapshot of an offer it has already answered. A late
+  rejection for an expired decision no longer shows or undoes a newer move.
+- "Illegal action" and "No action expected" now say what happened: the move
+  is unavailable this turn, or the turn or call window has already closed.
+- Four winds (suufon renda): when all four seats discard the same wind as
+  their first discard, with no call or kan between, the hand is an abortive
+  draw (dealer repeats, honba added, riichi sticks stay). A Ron on the fourth
+  wind takes priority.
+- Voice lines: calls are spoken ahead of queued reactions when many arrive at
+  once, and the Chi, Pon, Kan and Riichi clips lose their leading silence.
+
 ## 2026-11-17 — Riichi kan and pao rules
 
 - Suukaikan: when four kans are made by more than one seat, only ron is
