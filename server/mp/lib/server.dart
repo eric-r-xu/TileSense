@@ -300,9 +300,11 @@ Handler buildMultiplayerHandler(
 
         case 'action':
         case 'continue_round':
+        case 'score_hold':
           final r = room;
           final s = currentSeat();
-          if (r == null || s == null) return;
+          if (r == null || s == null || !identical(r.seats[s]?.send, mySend))
+            return;
           r.loop?.handleMessage(s, msg);
 
         default:

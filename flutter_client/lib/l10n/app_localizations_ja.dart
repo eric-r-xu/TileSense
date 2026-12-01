@@ -1231,11 +1231,30 @@ class AppLocalizationsJa extends AppLocalizations {
   String get scoreNewGame => '新しい対局';
 
   @override
-  String get scoreNext => '次へ';
+  String get scoreNext => '次の和了者';
 
   @override
   String scoreContinueLocked(int n) {
     return '続ける（$n）';
+  }
+
+  @override
+  String get scoreReady => '準備完了';
+
+  @override
+  String get scoreWaiting => 'ほかのプレイヤーを待っています';
+
+  @override
+  String scoreHoldRemaining(int n) {
+    return '卓を一時停止中（残り最大$n秒）';
+  }
+
+  @override
+  String get resultFourWinds => '四風連打（途中流局）';
+
+  @override
+  String scoreDealerRepeat(String wind, int hand, int honba) {
+    return '親の和了 · $wind$hand局を連荘 · $honba本場';
   }
 
   @override
@@ -1549,10 +1568,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get errorBadRequest => '問題が発生しました。もう一度お試しください。';
 
   @override
-  String get errorIllegalAction => '今その操作はできません。';
+  String get errorIllegalAction => '現在の手番ではこの操作はできません。';
 
   @override
-  String get errorNoActionExpected => 'あなたの番ではありません。';
+  String get errorNoActionExpected => '現在、手番や鳴きの応答は受け付けていません。';
 
   @override
   String get errorGameEnded => 'その対局は終了しました';

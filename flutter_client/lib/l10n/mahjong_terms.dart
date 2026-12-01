@@ -347,6 +347,7 @@ final Map<String, String Function(AppLocalizations)> _taiwaneseNames = {
 };
 
 final Map<String, String Function(AppLocalizations)> _resultNames = {
+  'Suufon renda — four winds': (l) => l.resultFourWinds,
   'Kyuushu Kyuuhai — nine terminals/honors': (l) =>
       l.resultKyuushuKyuuhaiNineTerminalsHonors,
   'Exhaustive Draw': (l) => l.resultExhaustiveDraw,

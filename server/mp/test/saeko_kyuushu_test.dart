@@ -29,7 +29,6 @@ void main() {
         disconnectGrace: Duration.zero,
         abandonGrace: const Duration(milliseconds: 400),
         continueTimeout: Duration.zero,
-        continueLock: Duration.zero,
         mortal: (seat, events, {hanchan = true}) async {
           final last = events.last;
           if (asked != null || last['type'] != 'tsumo' || last['actor'] != seat) {

@@ -288,6 +288,12 @@ class OnlineGameController extends ChangeNotifier implements TableGameHost {
     _roundReady = false;
     round = _placeholderRound();
     _dealerRepeat = 0;
+    _answeredDecision = null;
+    _autoWonKey = null;
+    _autoDiscardedTileId = null;
+    _decision = null;
+    _roundId = null;
+    scoreReading = null;
     notifyListeners();
   }
 
@@ -338,26 +344,18 @@ class OnlineGameController extends ChangeNotifier implements TableGameHost {
     if (value && _roundReady && !round.finished) _maybeAutoPass();
   }
 
-  /// The `discardSerial` [_maybeAutoPass] last passed on, so a repeat `state`
-  /// broadcast for the same discard doesn't send the pass twice.
-  int? _autoPassedSerial;
-
   /// Returns true if it passed. Never passes an offer that includes a ron.
   bool _maybeAutoPass() {
     final opt = _humanCallOption;
     if (!autoPass || opt == null || opt.types.contains(CallType.ron)) {
       return false;
     }
-    if (_autoPassedSerial == _discardSerial) return true;
-    _autoPassedSerial = _discardSerial;
     answerCall(CallType.none);
     return true;
   }
 
-  /// The `discardSerial` (ron) or drawn tile id (tsumo) [_maybeAutoWin] last
-  /// armed for, so a repeat `state` broadcast for the same moment (e.g. after
-  /// a reconnect) doesn't restart the wait or send the win twice.
-  String? _autoWonKey;
+  /// Repeated snapshots of one decision share the same automatic win timer.
+  Object? _autoWonKey;
   Timer? _autoWinTimer;
 
   /// Returns true if a win is on its way, so the caller skips auto-passing
@@ -365,12 +363,12 @@ class OnlineGameController extends ChangeNotifier implements TableGameHost {
   /// shortest call clock — and is only sent if it is still on offer then
   /// (a tap on the button may already have taken it).
   bool _maybeAutoWin() {
-    if (!autoWin) return false;
+    if (!autoWin || !_canAnswer) return false;
     final opt = _humanCallOption;
     if (opt != null && opt.types.contains(CallType.ron)) {
       final serial = _discardSerial;
       return _armAutoWin(
-        'ron:$serial',
+        _decision!,
         stillOn: () {
           final o = _humanCallOption;
           return o != null &&
@@ -383,7 +381,7 @@ class OnlineGameController extends ChangeNotifier implements TableGameHost {
     if (isHumanTurn && round.canTsumo(kHumanSeat)) {
       final drawnId = round.seats[kHumanSeat].drawn?.id;
       return _armAutoWin(
-        'tsumo:$drawnId',
+        _decision!,
         stillOn: () =>
             isHumanTurn &&
             round.seats[kHumanSeat].drawn?.id == drawnId &&
@@ -394,13 +392,19 @@ class OnlineGameController extends ChangeNotifier implements TableGameHost {
     return false;
   }
 
-  bool _armAutoWin(String key,
+  bool _armAutoWin(Object key,
       {required bool Function() stillOn, required void Function() win}) {
     if (_autoWonKey == key) return true;
     _autoWonKey = key;
     _autoWinTimer?.cancel();
     _autoWinTimer = Timer(kAutoWinDelay, () {
-      if (autoWin && _roundReady && !round.finished && stillOn()) win();
+      if (autoWin &&
+          _canAnswer &&
+          _decision == key &&
+          !round.finished &&
+          stillOn()) {
+        win();
+      }
     });
     return true;
   }
@@ -606,6 +610,7 @@ class OnlineGameController extends ChangeNotifier implements TableGameHost {
       case 'room_state':
         _applyRoomState(msg);
       case 'state':
+      case 'score_reading':
         _enqueueSnapshot(msg, isResult: false);
       case 'round_result':
         _enqueueSnapshot(msg, isResult: true);
@@ -614,10 +619,18 @@ class OnlineGameController extends ChangeNotifier implements TableGameHost {
         // game is still on. Nothing to show: the lobby just offers no Rejoin
         // banner, and the main menu's Rejoin still tries the game directly.
         if (msg['message'] == 'unknown message type: room_status') return;
+        // A rejection for an expired decision must not undo a later discard.
+        if (msg['decisionId'] != null && msg['decisionId'] != _decisionId) {
+          return;
+        }
         lastError = msg['message'] as String?;
         lastErrorCode = msg['code'] as String?;
         // The server turned down the discard already shown as made: put the
         // table back the way the server last described it.
+        if (lastErrorCode != 'no_action_expected' && _decisionId == null) {
+          _answeredDecision = null;
+          if (_roundReady) _updateCallState();
+        }
         final last = _lastSnapshot;
         if (_predictedSerial != null && last != null) {
           _applyRoundSnapshot(last, isResult: false);
@@ -656,12 +669,20 @@ class OnlineGameController extends ChangeNotifier implements TableGameHost {
         notifyListeners();
       case '_connection_lost':
         connectionLost = true;
+        _decision = null;
+        _humanCallOption = null;
+        _autoWinTimer?.cancel();
+        _autoDiscardTimer?.cancel();
         notifyListeners();
       case '_reconnected':
         connectionLost = false;
         // The server resends the whole table on reconnect; anything still
         // queued from before the drop is stale.
         _clearReplay();
+        _sentReady = false;
+        _answeredDecision = null;
+        _autoWonKey = null;
+        _autoDiscardedTileId = null;
         if (roomCode.isNotEmpty) {
           _send({
             'type': 'reconnect',
@@ -730,6 +751,9 @@ class OnlineGameController extends ChangeNotifier implements TableGameHost {
     final seat = msg['yourSeat'] as int;
     final previousRound = _roundReady ? round : null;
     mySeat = seat;
+    if (msg['roundId'] != _roundId || !isResult) _sentReady = false;
+    _roundId = msg['roundId'] as String?;
+    _readScoreClock(msg['reading'] as Map<String, dynamic>?);
     phase = GamePhase.values.byName(msg['gamePhase'] as String);
     if (phase == GamePhase.gameEnd) _identity.saveActiveRoom(null);
     _tablePoints = localTablePoints(
@@ -752,7 +776,25 @@ class OnlineGameController extends ChangeNotifier implements TableGameHost {
         round.phase != RoundPhase.finished) {
       _dealerRepeat =
           round.dealer == previousRound.dealer ? _dealerRepeat + 1 : 0;
+      _answeredDecision = null;
+      _autoWonKey = null;
+      _autoDiscardedTileId = null;
     }
+    _decisionId = msg['decisionId'] as int?;
+    final mine = round.seats[kHumanSeat];
+    _decision = msg.containsKey('decisionId')
+        ? (_decisionId == null ? null : (msg['roundId'], _decisionId))
+        : (
+            _handInWind,
+            round.roundWind,
+            round.honba,
+            _discardSerial,
+            round.phase,
+            round.turn,
+            mine.drawn?.id,
+            round.pendingDiscard?.id,
+            round.canFlowerWin(kHumanSeat)
+          );
     _roundReady = true;
     _updateCallState();
     _refreshReport();
@@ -843,7 +885,7 @@ class OnlineGameController extends ChangeNotifier implements TableGameHost {
 
   void _updateCallState() {
     final mine = round.callOptions.where((o) => o.seat == kHumanSeat);
-    if (mine.isEmpty) {
+    if (!_canAnswer || mine.isEmpty) {
       _humanCallOption = null;
       _humanCallAdvice = null;
       return;
@@ -853,13 +895,82 @@ class OnlineGameController extends ChangeNotifier implements TableGameHost {
     _humanCallAdvice = _guidedCallAdvice(opt);
   }
 
+  // New servers identify the outstanding decision for this seat. Older
+  // servers repeat snapshots too, so identify their offers by the table state.
+  Object? _decision;
+  Object? _answeredDecision;
+  int? _decisionId;
+  String? _roundId;
+  ScoreReadingState? scoreReading;
+  bool _sentReady = false;
+
+  void _readScoreClock(Map<String, dynamic>? data) {
+    scoreReading = data == null
+        ? null
+        : (
+            ready: data['ready'] == true || _sentReady,
+            paused: data['paused'] == true,
+            holding: data['holding'] == true,
+            holdLeft: Duration(milliseconds: data['holdMs'] as int),
+            readingLeft: Duration(milliseconds: data['readingMs'] as int),
+            receivedAt: DateTime.now(),
+          );
+  }
+
+  void setScoreHold(bool hold) {
+    final clock = scoreReading;
+    if (connectionLost ||
+        phase != GamePhase.roundEnd ||
+        clock == null ||
+        clock.ready ||
+        _sentReady ||
+        clock.holding == hold) {
+      return;
+    }
+    // Freeze the local timer on the tap as well. A tick while Pause is in
+    // flight must never submit Ready and cancel the hold on the server.
+    if (hold && clock.holdLeft > Duration.zero) {
+      scoreReading = (
+        ready: false,
+        holding: true,
+        paused: true,
+        holdLeft: clock.holdLeft,
+        readingLeft: clock.readingLeft,
+        receivedAt: DateTime.now()
+      );
+      notifyListeners();
+    }
+    _send({'type': 'score_hold', 'roundId': _roundId, 'hold': hold});
+  }
+
+  bool get _canAnswer =>
+      !connectionLost && _decision != null && _decision != _answeredDecision;
+
+  void _submitAction(Map<String, dynamic> action) {
+    if (!_canAnswer) return;
+    _answeredDecision = _decision;
+    _humanCallOption = null;
+    _humanCallAdvice = null;
+    _autoWinTimer?.cancel();
+    _autoDiscardTimer?.cancel();
+    _send({
+      ...action,
+      if (_decisionId != null) ...{
+        'decisionId': _decisionId,
+        'roundId': _roundId
+      }
+    });
+    notifyListeners();
+  }
+
   // --- human input: every action is a network message, never a local
   // mutation of [round] — the next `state`/`round_result` broadcast is the
   // only thing that ever changes it. ------------------------------------
 
   @override
   void humanDiscard(Tile tile, {bool declareRiichi = false}) {
-    if (!_roundReady ||
+    if (!_canAnswer ||
+        !_roundReady ||
         round.finished ||
         round.turn != kHumanSeat ||
         round.phase != RoundPhase.discarding) {
@@ -870,7 +981,7 @@ class OnlineGameController extends ChangeNotifier implements TableGameHost {
         !round.legalDiscards(kHumanSeat).contains(tile)) {
       return;
     }
-    _send({
+    _submitAction({
       'type': 'action',
       'kind': 'discard',
       'tileId': tile.id,
@@ -946,6 +1057,13 @@ class OnlineGameController extends ChangeNotifier implements TableGameHost {
           (next.msg['discardSerial'] as int? ?? 0) > _discardSerial;
       if (bringsDiscard && (_replayGap?.isActive ?? false)) return;
       _snapshots.removeFirst();
+      if (next.msg['type'] == 'score_reading') {
+        if (phase == GamePhase.roundEnd && next.msg['roundId'] == _roundId) {
+          _readScoreClock(next.msg['reading'] as Map<String, dynamic>?);
+          notifyListeners();
+        }
+        continue;
+      }
       _applyRoundSnapshot(next.msg, isResult: next.isResult);
       if (bringsDiscard) _startReplayGap();
     }
@@ -968,14 +1086,14 @@ class OnlineGameController extends ChangeNotifier implements TableGameHost {
   @override
   void humanTsumo() {
     if (_roundReady && round.turn == kHumanSeat && round.canTsumo(kHumanSeat)) {
-      _send({'type': 'action', 'kind': 'tsumo'});
+      _submitAction({'type': 'action', 'kind': 'tsumo'});
     }
   }
 
   @override
   void humanPassFlowerWin() {
     if (_roundReady && round.canFlowerWin(kHumanSeat)) {
-      _send({'type': 'action', 'kind': 'pass_flower_win'});
+      _submitAction({'type': 'action', 'kind': 'pass_flower_win'});
     }
   }
 
@@ -983,6 +1101,7 @@ class OnlineGameController extends ChangeNotifier implements TableGameHost {
   @override
   bool get awaitingHumanVoidSuit =>
       _roundReady &&
+      _canAnswer &&
       round.awaitingVoidSuit &&
       !round.hasDeclaredVoidSuit(kHumanSeat);
 
@@ -994,7 +1113,7 @@ class OnlineGameController extends ChangeNotifier implements TableGameHost {
   @override
   void humanDeclareVoidSuit(int suit) {
     if (!awaitingHumanVoidSuit || suit < 0 || suit > 2) return;
-    _send({'type': 'action', 'kind': 'void_suit', 'suit': suit});
+    _submitAction({'type': 'action', 'kind': 'void_suit', 'suit': suit});
   }
 
   /// How many of the hand's Hu have been announced with a bubble and a voice
@@ -1016,7 +1135,7 @@ class OnlineGameController extends ChangeNotifier implements TableGameHost {
   @override
   void humanDeclareKyuushu() {
     if (_roundReady && round.canDeclareKyuushu(kHumanSeat)) {
-      _send({'type': 'action', 'kind': 'kyuushu'});
+      _submitAction({'type': 'action', 'kind': 'kyuushu'});
     }
   }
 
@@ -1025,7 +1144,7 @@ class OnlineGameController extends ChangeNotifier implements TableGameHost {
     if (_roundReady &&
         round.turn == kHumanSeat &&
         round.phase == RoundPhase.discarding) {
-      _send(
+      _submitAction(
           {'type': 'action', 'kind': 'closed_kan', 'tileType': type.name});
     }
   }
@@ -1036,7 +1155,7 @@ class OnlineGameController extends ChangeNotifier implements TableGameHost {
 
   @override
   void humanKita() {
-    if (humanCanKita) _send({'type': 'action', 'kind': 'kita'});
+    if (humanCanKita) _submitAction({'type': 'action', 'kind': 'kita'});
   }
 
   @override
@@ -1044,8 +1163,8 @@ class OnlineGameController extends ChangeNotifier implements TableGameHost {
     if (_roundReady &&
         round.turn == kHumanSeat &&
         round.phase == RoundPhase.discarding) {
-      _client
-          .send({'type': 'action', 'kind': 'added_kan', 'tileType': type.name});
+      _submitAction(
+          {'type': 'action', 'kind': 'added_kan', 'tileType': type.name});
     }
   }
 
@@ -1061,9 +1180,12 @@ class OnlineGameController extends ChangeNotifier implements TableGameHost {
 
   @override
   void answerCall(CallType choice, {TileType? chiLow}) {
-    if (_humanCallOption == null) return;
+    if (!_canAnswer || _humanCallOption == null) return;
+    if (choice != CallType.none && !_humanCallOption!.types.contains(choice)) {
+      return;
+    }
     if (choice == CallType.none) {
-      _send({'type': 'action', 'kind': 'pass_call'});
+      _submitAction({'type': 'action', 'kind': 'pass_call'});
     } else {
       final payload = <String, dynamic>{
         'type': 'action',
@@ -1075,19 +1197,28 @@ class OnlineGameController extends ChangeNotifier implements TableGameHost {
             chiLow ?? _humanCallAdvice?.forAction(GuidedAction.chi)?.meldLow;
         if (low != null) payload['chiLow'] = low.name;
       }
-      _send(payload);
+      _submitAction(payload);
     }
-    // Cleared optimistically so the call buttons disappear immediately; the
-    // next broadcast is the actual confirmation.
-    _humanCallOption = null;
-    _humanCallAdvice = null;
-    notifyListeners();
   }
 
   @override
   void continueFromRoundEnd() {
-    if (phase != GamePhase.roundEnd) return;
-    _send({'type': 'continue_round'});
+    if (phase != GamePhase.roundEnd || connectionLost || _sentReady) return;
+    _sentReady = true;
+    final clock = scoreReading;
+    if (clock != null) {
+      scoreReading = (
+        ready: true,
+        holding: false,
+        paused: clock.paused,
+        holdLeft: clock.holdLeft,
+        readingLeft: clock.readingLeft,
+        receivedAt: clock.receivedAt
+      );
+      notifyListeners();
+    }
+    _send(
+        {'type': 'continue_round', if (_roundId != null) 'roundId': _roundId});
   }
 
   /// Online play has no local restart — see [leaveRoom].
@@ -1107,6 +1238,7 @@ class OnlineGameController extends ChangeNotifier implements TableGameHost {
 
   @override
   bool get isHumanTurn =>
+      _canAnswer &&
       _roundReady &&
       round.turn == kHumanSeat &&
       round.phase == RoundPhase.discarding &&

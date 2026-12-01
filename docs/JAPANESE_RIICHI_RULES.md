@@ -28,6 +28,7 @@ simplified or left out, as listed below. This is a trainer, not a ruleset arbite
 - Avoiding furiten: check your waits against your own discards before each discard (called-away tiles still count); ron a winning tile when you can, and hold a yaku before waiting, since a pass for lack of a yaku still counts; before riichi, check the wait, because the hand is locked afterwards. The in-app manual's Furiten table gives one example of each type.
 - **Minimum**: one yaku, with no further han or point floor; the smallest win is 1 han, 1,000 points at 30 fu on a ron (1,500 for the dealer).
 - **Kyuushu kyuuhai**: any seat may abort the hand on its first discard, before any call or kan, with nine or more different terminals and honours. The dealer repeats and a honba is added.
+- **Suufon renda (four winds)** occurs when all four players discard the same wind on their first discard without an intervening call or kan. Ron on the fourth wind takes priority. Otherwise the hand ends without a payment, the dealer repeats with one more honba, and riichi sticks carry over.
 - **Suukaikan (four-kan abortive draw)**: once four kans are on the table and more than one seat made them, the discard after the fourth kan can only be ronned — no pon, chi or kan. If nobody rons it, the hand is aborted: no payments, riichi sticks stay on the table, the dealer repeats and a honba is added. Four kans by one seat play on (no fifth kan is allowed), as in Mahjong Soul and Riichi City.
 
 ## Yaku
@@ -76,7 +77,7 @@ Any other yakuman in the hand is paid as usual. Added kans never create
 liability.
 
 **Not implemented:** Tenhou, Chiihou, Renhou and Suukantsu; the
-four-wind and four-riichi abortive draws.
+four-riichi abortive draw.
 
 **Seven pairs** currently scores only its own 2 han plus dora: it does not add
 Riichi, Menzen Tsumo, Tanyao, Honroutou or the flushes (Tsuuiisou is the one

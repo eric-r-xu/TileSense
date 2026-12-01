@@ -88,7 +88,6 @@ void main() {
       disconnectGrace: Duration.zero,
       abandonGrace: const Duration(milliseconds: 400),
       continueTimeout: Duration.zero,
-      continueLock: Duration.zero,
       // The other bots play Nagomi's model, so they never ask this one.
       nagomiMortal: (seat, events, {hanchan = true}) async {
         final last = events.last;
@@ -152,7 +151,6 @@ void main() {
       disconnectGrace: Duration.zero,
       abandonGrace: const Duration(milliseconds: 400),
       continueTimeout: Duration.zero,
-      continueLock: Duration.zero,
       mortal: (seat, events, {hanchan = true}) async {
         seats.add(seat);
         final view = mjaiView(events, seat);

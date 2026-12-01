@@ -683,7 +683,7 @@
   "undoTooltip": "Take back your last move this hand, and everything after it.\nPress again to keep stepping back. (Ctrl/Cmd+Z)",
   "takeBack": "Take back  ",
   "scoreNewGame": "New Game",
-  "scoreNext": "Next",
+  "scoreNext": "Next winner",
   "scoreContinueLocked": "Continue ({n})",
   "@scoreContinueLocked": {
     "placeholders": {
@@ -692,6 +692,13 @@
       }
     }
   },
+  "scoreReady": "Ready",
+  "scoreWaiting": "Waiting for the other players",
+  "scoreHoldRemaining": "Table paused · up to {n}s left",
+  "@scoreHoldRemaining": {"placeholders": {"n": {"type": "int"}}},
+  "resultFourWinds": "Four winds · abortive draw",
+  "scoreDealerRepeat": "Dealer won · {wind} {hand} repeats · {honba} honba",
+  "@scoreDealerRepeat": {"placeholders": {"wind": {"type": "String"}, "hand": {"type": "int"}, "honba": {"type": "int"}}},
   "scoreContinue": "Continue",
   "autoContinuePaused": "Auto Continue paused",
   "autoContinueHeld": "Auto Continue held — game paused",
@@ -969,8 +976,8 @@
   "errorUnknownType": "unknown message type",
   "errorMalformed": "malformed message",
   "errorBadRequest": "bad request",
-  "errorIllegalAction": "illegal action for the current turn",
-  "errorNoActionExpected": "no action expected right now",
+  "errorIllegalAction": "This move is unavailable for your current turn.",
+  "errorNoActionExpected": "Your turn or call window has already closed.",
   "errorGameEnded": "That game has ended",
   "guideTipTitle": "GUIDE\n",
   "guideGreen": "Green tile",

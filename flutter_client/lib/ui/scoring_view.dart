@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' show max;
 
 import 'package:flutter/material.dart';
 import 'package:mahjong_core/game_timing.dart';
@@ -25,6 +26,8 @@ class ScoringView extends StatefulWidget {
     super.key,
     required this.game,
     this.onGameEnd,
+    this.reading,
+    this.onScoreHold,
     this.continueLock = Duration.zero,
     this.autoContinue = true,
     this.continueLabel,
@@ -32,6 +35,8 @@ class ScoringView extends StatefulWidget {
     this.showPortrait = true,
   });
   final TableGameHost game;
+  final ScoreReadingState? reading;
+  final ValueChanged<bool>? onScoreHold;
 
   /// Whether the panel deals on by itself after a countdown. Off where there
   /// is no next hand to hurry to (the Hand Builder's play-out): the countdown
@@ -48,10 +53,7 @@ class ScoringView extends StatefulWidget {
   /// the Hand Builder, which has no characters.
   final bool showPortrait;
 
-  /// How long Continue stays disabled once the panel shows. Online, any
-  /// player's Continue deals the next hand for everyone, so this gives the
-  /// whole table time to read the scores (the server holds early presses
-  /// too). Zero offline, where you are the only one reading.
+  /// Compatibility with older online servers that enforce a reading lock.
   final Duration continueLock;
 
   /// Called instead of `game.newGame()` when the "New Game" button is pressed
@@ -159,6 +161,16 @@ class _ScoringViewState extends State<ScoringView> {
       // Freeze the countdown while the game is paused — pausing on the score
       // screen must not let it auto-continue out from under you. It resumes
       // ticking from where it left off once unpaused.
+      final reading = widget.reading;
+      if (reading != null) {
+        if (reading.ready) return;
+        if (reading.paused || !_hasMoreWinners) {
+          // On the last page the server alone runs Auto Continue. A local
+          // timer can page forward, but can never cancel someone's hold.
+          setState(() {});
+          return;
+        }
+      }
       if (game.paused) return;
       setState(() => _secondsLeft--);
       if (_secondsLeft <= 0) {
@@ -168,21 +180,28 @@ class _ScoringViewState extends State<ScoringView> {
     });
   }
 
+  bool get _hasMoreWinners => _page + 1 < game.round.result!.winners.length;
+
   /// Runs the same step the Continue / Next button performs, then re-arms the
   /// countdown if there are more result pages to page through.
   void _advance() {
-    final winners = game.round.result!.winners;
-    final page = _page.clamp(0, winners.isEmpty ? 0 : winners.length - 1);
-    final hasMore = winners.length > 1 && page < winners.length - 1;
-    if (hasMore) {
-      setState(() => _page = page + 1);
+    if (_hasMoreWinners) {
+      setState(() => _page++);
       _startCountdown();
+    } else if (game.phase == GamePhase.gameEnd) {
+      (widget.onGameEnd ?? game.newGame)();
     } else {
+      if (widget.reading == null) _timer?.cancel();
       game.continueFromRoundEnd();
     }
   }
 
   void _toggleAuto() {
+    final reading = widget.reading;
+    if (reading != null) {
+      widget.onScoreHold?.call(!reading.holding);
+      return;
+    }
     setState(() => _autoEnabled = !_autoEnabled);
     if (_autoEnabled) {
       // Resume from where Pause stopped it, not back at the full wait.
@@ -198,6 +217,29 @@ class _ScoringViewState extends State<ScoringView> {
         child: _buildScore(context),
       );
 
+  String _countdownText() {
+    final l10n = context.l10n;
+    final reading = widget.reading;
+    if (reading != null) {
+      if (reading.ready) return l10n.scoreWaiting;
+      final elapsed = DateTime.now().difference(reading.receivedAt);
+      if (reading.paused) {
+        final ms = (reading.holdLeft - elapsed).inMilliseconds;
+        return l10n.scoreHoldRemaining(
+            (ms / 1000).ceil().clamp(0, kScoreHoldLimit.inSeconds));
+      }
+      // A reconnect or a delayed result can arrive midway through the server clock.
+      final ms = (reading.readingLeft - elapsed).inMilliseconds;
+      final seconds = (ms / 1000).ceil();
+      return l10n.autoContinueIn(_hasMoreWinners
+          ? seconds.clamp(0, _secondsLeft.clamp(0, _autoContinueSeconds))
+          : max(0, seconds));
+    }
+    if (!_autoEnabled) return l10n.autoContinuePaused;
+    if (game.paused) return l10n.autoContinueHeld;
+    return l10n.autoContinueIn(_secondsLeft.clamp(0, _autoContinueSeconds));
+  }
+
   Widget _buildScore(BuildContext context) {
     if (!_revealed) return const SizedBox.shrink();
     final round = game.round;
@@ -212,18 +254,24 @@ class _ScoringViewState extends State<ScoringView> {
       return r.score;
     }
 
-    final hasMore = multi && page < winners.length - 1;
-    // Only the button that deals the next hand for everyone is locked; Next
-    // just turns your own page, and the game is over at game end.
+    final hasMore = _hasMoreWinners;
+    // Legacy servers lock Continue. Next winner always turns a local page.
     final locked = !gameOver && !hasMore && _lockLeft > 0;
     final l10n = context.l10n;
-    final label = gameOver
-        ? l10n.scoreNewGame
-        : hasMore
-            ? l10n.scoreNext
-            : locked
-                ? l10n.scoreContinueLocked(_lockLeft)
-                : widget.continueLabel ?? l10n.scoreContinue;
+    final reading = widget.reading;
+    final ready = reading?.ready == true;
+    final String label;
+    if (hasMore) {
+      label = l10n.scoreNext;
+    } else if (gameOver) {
+      label = widget.onGameEnd == null ? l10n.scoreNewGame : l10n.leaveRoom;
+    } else if (ready) {
+      label = l10n.scoreReady;
+    } else if (locked) {
+      label = l10n.scoreContinueLocked(_lockLeft);
+    } else {
+      label = widget.continueLabel ?? l10n.scoreContinue;
+    }
     final title = l10n.resultLabel(r.label, round.ruleset);
 
     return Stack(
@@ -284,6 +332,20 @@ class _ScoringViewState extends State<ScoringView> {
                                     scoreFor(page)!.valid
                                 ? scoreFor(page)
                                 : null),
+                        if (!gameOver &&
+                            widget.autoContinue &&
+                            round.ruleset.isRiichi &&
+                            (r.kind == RoundEndKind.ron ||
+                                r.kind == RoundEndKind.tsumo) &&
+                            winners.contains(round.dealer) &&
+                            round.seats.every((seat) => seat.points >= 0))
+                          Text(
+                              l10n.scoreDealerRepeat(
+                                  l10n.windName(round.roundWind),
+                                  game.handInWind,
+                                  round.honba + 1),
+                              style:
+                                  const TextStyle(color: AppColors.goldText)),
                         const SizedBox(height: 20),
                         // Continue on the left, Pause on the right, the same
                         // size and gold; the countdown they control sits
@@ -296,23 +358,16 @@ class _ScoringViewState extends State<ScoringView> {
                               style: AppButtons.primary(
                                 minimumSize: _buttonSize,
                               ),
-                              onPressed: locked
+                              onPressed: locked || (ready && !hasMore)
                                   ? null
-                                  : () {
-                                      _timer?.cancel();
-                                      if (hasMore) {
-                                        setState(() => _page = page + 1);
-                                        _startCountdown();
-                                      } else if (gameOver) {
-                                        (widget.onGameEnd ?? game.newGame)();
-                                      } else {
-                                        game.continueFromRoundEnd();
-                                      }
-                                    },
+                                  : _advance,
                               child: Text(label,
                                   style: const TextStyle(fontSize: 18)),
                             ),
-                            if (!gameOver && widget.autoContinue) ...[
+                            if (!gameOver &&
+                                widget.autoContinue &&
+                                (widget.onScoreHold == null ||
+                                    reading != null)) ...[
                               const SizedBox(width: 16),
                               OutlinedButton(
                                 key: const Key('scorePause'),
@@ -321,9 +376,15 @@ class _ScoringViewState extends State<ScoringView> {
                                   side: const BorderSide(color: AppColors.gold),
                                   minimumSize: _buttonSize,
                                 ),
-                                onPressed: _toggleAuto,
+                                onPressed: ready ||
+                                        (reading != null &&
+                                            reading.holdLeft <= Duration.zero)
+                                    ? null
+                                    : _toggleAuto,
                                 child: Text(
-                                    _autoEnabled ? l10n.pause : l10n.resume,
+                                    (reading?.holding ?? !_autoEnabled)
+                                        ? l10n.resume
+                                        : l10n.pause,
                                     style: const TextStyle(fontSize: 18)),
                               ),
                             ],
@@ -337,12 +398,7 @@ class _ScoringViewState extends State<ScoringView> {
                           Padding(
                             padding: const EdgeInsets.only(top: 8),
                             child: Text(
-                              !_autoEnabled
-                                  ? l10n.autoContinuePaused
-                                  : game.paused
-                                      ? l10n.autoContinueHeld
-                                      : l10n.autoContinueIn(_secondsLeft.clamp(
-                                          0, _autoContinueSeconds)),
+                              _countdownText(),
                               key: const Key('scoreCountdown'),
                               style: const TextStyle(
                                   color: Colors.white70, fontSize: 15),

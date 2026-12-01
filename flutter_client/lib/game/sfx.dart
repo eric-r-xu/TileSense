@@ -129,6 +129,33 @@ const Map<Character, String> kCharacterPortrait = {
   Character.nagomi: 'assets/nagomi/nagomi.png',
 };
 
+/// Pending table calls play before reactions, in request order within each group.
+/// Under pressure an old reaction gives way before an announced move.
+class VoicePlaybackQueue {
+  final _calls = <String>[];
+  final _reactions = <String>[];
+
+  void add(String path, VoiceKind kind) {
+    final reaction = kind == VoiceKind.yeah ||
+        kind == VoiceKind.acquiescement ||
+        kind == VoiceKind.win;
+    (reaction ? _reactions : _calls).add(path);
+    if (_calls.length + _reactions.length > 4) {
+      (_reactions.isEmpty ? _calls : _reactions).removeAt(0);
+    }
+  }
+
+  String? take() {
+    if (_calls.isNotEmpty) return _calls.removeAt(0);
+    return _reactions.isEmpty ? null : _reactions.removeAt(0);
+  }
+
+  void clear() {
+    _calls.clear();
+    _reactions.clear();
+  }
+}
+
 /// Fire-and-forget sound player.
 ///
 /// Browsers use a dedicated Web Audio backend with one shared `AudioContext`;
@@ -420,10 +447,7 @@ class Sfx {
 
   // --- voice queue ---------------------------------------------------
 
-  /// Lines waiting to be spoken. Kept short: if lines are requested faster than
-  /// they play we drop the stalest pending ones rather than fall further behind.
-  final List<String> _voiceQueue = [];
-  static const int _maxVoiceQueue = 4;
+  final _voiceQueue = VoicePlaybackQueue();
 
   bool _voiceBusy = false;
 
@@ -433,36 +457,24 @@ class Sfx {
   Timer? _voiceWatchdog;
 
   void voice(VoiceKind kind, {Character character = Character.orderic}) {
-    debugVoiceLog?.add((character, kind));
-    final path = _voicePath(character, kind);
-    if (path != null) _enqueueVoice([path]);
+    voiceChain([(character, kind)]);
   }
 
-  /// Speak several lines back to back on the voice channel, each with its own
-  /// speaker — e.g. a mangan+ ron is the winner's "ron" then "yeah", then the
-  /// discarder's resigned acknowledgement. Queued as one unit after anything
-  /// already pending.
+  /// A win and its follow-up reactions may have different speakers.
   void voiceChain(List<(Character, VoiceKind)> steps) {
     debugVoiceLog?.addAll(steps);
-    final paths = [
-      for (final (character, k) in steps)
-        if (_voicePath(character, k) case final path?) path,
-    ];
-    if (paths.isNotEmpty) _enqueueVoice(paths);
-  }
-
-  void _enqueueVoice(List<String> paths) {
     if (!enabled) return;
-    _voiceQueue.addAll(paths);
-    if (_voiceQueue.length > _maxVoiceQueue) {
-      _voiceQueue.removeRange(0, _voiceQueue.length - _maxVoiceQueue);
+    for (final (character, kind) in steps) {
+      final path = _voicePath(character, kind);
+      if (path != null) _voiceQueue.add(path, kind);
     }
-    if (!_voiceBusy) _pumpVoice();
+    _pumpVoice();
   }
 
   void _pumpVoice() {
-    if (_voiceBusy || _voiceQueue.isEmpty) return;
-    final path = _voiceQueue.removeAt(0);
+    if (_voiceBusy) return;
+    final path = _voiceQueue.take();
+    if (path == null) return;
     _voiceBusy = true;
     final gen = ++_voiceGen;
 

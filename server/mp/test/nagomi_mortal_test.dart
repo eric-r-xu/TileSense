@@ -51,7 +51,6 @@ void main() {
         disconnectGrace: Duration.zero,
         abandonGrace: const Duration(milliseconds: 400),
         continueTimeout: Duration.zero,
-        continueLock: Duration.zero,
         mortal: mortal,
         nagomiMortal: nagomi,
       );

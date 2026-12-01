@@ -1243,11 +1243,30 @@ class AppLocalizationsHi extends AppLocalizations {
   String get scoreNewGame => 'नया गेम';
 
   @override
-  String get scoreNext => 'अगला';
+  String get scoreNext => 'अगला विजेता';
 
   @override
   String scoreContinueLocked(int n) {
     return 'जारी रखें ($n)';
+  }
+
+  @override
+  String get scoreReady => 'तैयार';
+
+  @override
+  String get scoreWaiting => 'अन्य खिलाड़ियों की प्रतीक्षा है';
+
+  @override
+  String scoreHoldRemaining(int n) {
+    return 'मेज़ रुकी है · अधिकतम $n सेकंड शेष';
+  }
+
+  @override
+  String get resultFourWinds => 'चार समान हवाएँ · हाथ रद्द';
+
+  @override
+  String scoreDealerRepeat(String wind, int hand, int honba) {
+    return 'डीलर जीता · $wind $hand फिर खेलेंगे · $honba होनबा';
   }
 
   @override
@@ -1565,10 +1584,11 @@ class AppLocalizationsHi extends AppLocalizations {
   String get errorBadRequest => 'गलत अनुरोध';
 
   @override
-  String get errorIllegalAction => 'इस चाल के लिए अवैध क्रिया';
+  String get errorIllegalAction => 'वर्तमान बारी में यह चाल उपलब्ध नहीं है।';
 
   @override
-  String get errorNoActionExpected => 'अभी किसी क्रिया की अपेक्षा नहीं है';
+  String get errorNoActionExpected =>
+      'अभी आपकी बारी या कॉल के जवाब की प्रतीक्षा नहीं है।';
 
   @override
   String get errorGameEnded => 'वह गेम समाप्त हो चुका है';

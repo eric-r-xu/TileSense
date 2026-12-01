@@ -2332,7 +2332,7 @@ abstract class AppLocalizations {
   /// No description provided for @scoreNext.
   ///
   /// In en, this message translates to:
-  /// **'Next'**
+  /// **'Next winner'**
   String get scoreNext;
 
   /// No description provided for @scoreContinueLocked.
@@ -2340,6 +2340,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Continue ({n})'**
   String scoreContinueLocked(int n);
+
+  /// No description provided for @scoreReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready'**
+  String get scoreReady;
+
+  /// No description provided for @scoreWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the other players'**
+  String get scoreWaiting;
+
+  /// No description provided for @scoreHoldRemaining.
+  ///
+  /// In en, this message translates to:
+  /// **'Table paused · up to {n}s left'**
+  String scoreHoldRemaining(int n);
+
+  /// No description provided for @resultFourWinds.
+  ///
+  /// In en, this message translates to:
+  /// **'Four winds · abortive draw'**
+  String get resultFourWinds;
+
+  /// No description provided for @scoreDealerRepeat.
+  ///
+  /// In en, this message translates to:
+  /// **'Dealer won · {wind} {hand} repeats · {honba} honba'**
+  String scoreDealerRepeat(String wind, int hand, int honba);
 
   /// No description provided for @scoreContinue.
   ///
@@ -2866,13 +2896,13 @@ abstract class AppLocalizations {
   /// No description provided for @errorIllegalAction.
   ///
   /// In en, this message translates to:
-  /// **'illegal action for the current turn'**
+  /// **'This move is unavailable for your current turn.'**
   String get errorIllegalAction;
 
   /// No description provided for @errorNoActionExpected.
   ///
   /// In en, this message translates to:
-  /// **'no action expected right now'**
+  /// **'Your turn or call window has already closed.'**
   String get errorNoActionExpected;
 
   /// No description provided for @errorGameEnded.

@@ -15,9 +15,11 @@ const Duration kWinScorePause = Duration(milliseconds: 500);
 /// portrait grows into place — a beat to read the ranking, then the answer.
 const Duration kMatchWinnerReveal = Duration(milliseconds: 900);
 
-/// Online, how long the score panel's Continue stays locked after it appears,
-/// so one player can't skip the scores before the others have read them.
+/// Continue lock on multiplayer servers predating per-seat readiness.
 const Duration kScoreContinueLock = Duration(seconds: 6);
+
+/// Maximum cumulative time a table may pause the score clock per result.
+const Duration kScoreHoldLimit = Duration(minutes: 1);
 
 /// Online, the least time between two discards landing on the table when the
 /// server's updates arrive in a burst after a lag: just under the pond's

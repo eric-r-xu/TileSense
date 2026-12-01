@@ -412,10 +412,8 @@ class Round {
   /// Musou hand may rob (riichi rules). Unclaimed, the closed kan completes.
   bool _ankanRobPending = false;
 
-  /// True after the discard that follows a fourth kan made by more than one
-  /// seat: only ron is offered on it, and if nobody rons the hand is aborted
-  /// (suukaikan).
-  bool _suukaikanPending = false;
+  /// When set, Ron on the current discard takes precedence over the draw.
+  String? _pendingAbortLabel;
 
   /// The pon an added kan upgraded, held while its chankan window is open so
   /// a Hong Kong robbery can put it back.
@@ -1340,10 +1338,19 @@ class Round {
     pendingDiscard = tile;
     pendingDiscardSeat = seat;
     callOptions = _collectCallOptions(tile, seat);
-    // Suukaikan: after a fourth kan split between seats, the next discard can
-    // only be ronned; if nobody does, the hand is void.
-    _suukaikanPending = ruleset.isJapanese && _fourKansSplit();
-    if (_suukaikanPending) {
+    // Resolve any legal Ron before either automatic abortive draw.
+    if (ruleset.isJapanese && _fourKansSplit()) {
+      _pendingAbortLabel = 'Suukaikan — four kans';
+    } else if (ruleset.isRiichi &&
+        _firstGoAround &&
+        _discardsThisRound == 4 &&
+        tile.type.isWind &&
+        seats.every((s) =>
+            s.allDiscards.length == 1 &&
+            s.allDiscards.first.type == tile.type)) {
+      _pendingAbortLabel = 'Suufon renda — four winds';
+    }
+    if (_pendingAbortLabel != null) {
       callOptions = [
         for (final o in callOptions)
           if (o.types.contains(CallType.ron))
@@ -1354,8 +1361,8 @@ class Round {
       // No one can act on it, so no one is claiming it: register the miss now.
       _registerMissedRon(tile, seat);
       _registerPassedDiscard(tile, seat);
-      if (_suukaikanPending) {
-        _abortSuukaikan();
+      if (_pendingAbortLabel != null) {
+        _finishPendingAbort();
         return;
       }
       phase = RoundPhase.drawing;
@@ -1470,8 +1477,8 @@ class Round {
 
     _registerPassedDiscard(pendingDiscard!, pendingDiscardSeat);
 
-    if (_suukaikanPending) {
-      _abortSuukaikan();
+    if (_pendingAbortLabel != null) {
+      _finishPendingAbort();
       return;
     }
 
@@ -1638,10 +1645,10 @@ class Round {
     return kans >= 4 && makers > 1;
   }
 
-  /// Suukaikan: the hand is void, like kyuushu kyuuhai. The dealer repeats
-  /// and riichi sticks stay on the table.
-  void _abortSuukaikan() {
-    _suukaikanPending = false;
+  /// The dealer repeats and riichi sticks stay on the table.
+  void _finishPendingAbort() {
+    final label = _pendingAbortLabel!;
+    _pendingAbortLabel = null;
     pendingDiscard = null;
     pendingDiscardSeat = -1;
     callOptions = const [];
@@ -1650,7 +1657,7 @@ class Round {
       kind: RoundEndKind.abortiveDraw,
       winners: const [],
       pointDeltas: _handDeltas(),
-      label: 'Suukaikan — four kans',
+      label: label,
     );
     _postFinish(dealerRepeat: true);
   }

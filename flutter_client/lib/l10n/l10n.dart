@@ -13,8 +13,10 @@ extension ErrorText on AppLocalizations {
   /// client's own, in the current language; [fallback] (the server's English
   /// message) for a code this client doesn't know yet.
   String errorText(String? code, String fallback) =>
-      // English shows the server's own words, as it always has.
-      localeName == 'en'
+      // Use the decision-specific messages in every language.
+      localeName == 'en' &&
+              code != 'illegal_action' &&
+              code != 'no_action_expected'
           ? fallback
           : switch (code) {
               'not_seated' => errorNotSeated,
