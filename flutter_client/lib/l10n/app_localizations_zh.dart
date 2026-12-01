@@ -2824,6 +2824,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get quizFocusPoints => '还有很多局：TileSense以点数为重。';
 
   @override
+  String get quizGoalPlacement => '目标：提升最终名次';
+
+  @override
+  String get quizGoalPoints => '目标：最大化点数';
+
+  @override
+  String get quizTsumogiriLegend => '灰色的牌是摸切（直接打出刚摸到的牌）。';
+
+  @override
   String get rulesetSanma => '三人麻将';
 
   @override
@@ -6241,6 +6250,15 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get quizFocusPoints => '還有很多局：TileSense以點數為重。';
+
+  @override
+  String get quizGoalPlacement => '目標：提升最終名次';
+
+  @override
+  String get quizGoalPoints => '目標：最大化點數';
+
+  @override
+  String get quizTsumogiriLegend => '灰色的牌是摸切（直接打出剛摸到的牌）。';
 
   @override
   String get rulesetSanma => '三人麻將';

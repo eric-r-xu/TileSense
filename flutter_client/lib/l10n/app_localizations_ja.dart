@@ -2853,6 +2853,15 @@ class AppLocalizationsJa extends AppLocalizations {
   String get quizFocusPoints => 'まだ局数が多いため、TileSenseは点数を重視します。';
 
   @override
+  String get quizGoalPlacement => '目標：最終順位を上げる';
+
+  @override
+  String get quizGoalPoints => '目標：点数を最大化する';
+
+  @override
+  String get quizTsumogiriLegend => 'グレーの牌はツモ切りです。';
+
+  @override
   String get rulesetSanma => '三麻';
 
   @override

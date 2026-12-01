@@ -254,6 +254,7 @@ void main() {
     final puzzle = first((p) => p.table.points.toSet().length > 1);
     await pumpPuzzle(tester, puzzle);
     expect(find.byKey(const Key('quizSituation')), findsNothing);
+    expect(find.byKey(const Key('quizGoal')), findsOneWidget);
     await choose(tester, puzzle, wrongChoice(puzzle));
     final shown = [
       for (final t in tester.widgetList<Text>(find.descendant(

@@ -2926,6 +2926,16 @@ class AppLocalizationsHi extends AppLocalizations {
       'बहुत हाथ बचे हैं: TileSense अंकों के लिए खेलता है।';
 
   @override
+  String get quizGoalPlacement => 'लक्ष्य: अंतिम स्थान बेहतर करना';
+
+  @override
+  String get quizGoalPoints => 'लक्ष्य: अंक अधिकतम करना';
+
+  @override
+  String get quizTsumogiriLegend =>
+      'धूसर टाइलें सीधे उठाकर फेंकी गईं (त्सुमोगिरि)।';
+
+  @override
   String get rulesetSanma => 'सानमा';
 
   @override

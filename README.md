@@ -150,6 +150,14 @@ score. The five are different puzzles, and the pool is worked through in turn be
   guide's own sentence is shown in English only.
 - Some tables have uneven scores. In the last two hands the guide then plays for
   placement, as in a game; the Custom Hand & Context Builder still has no scores.
+- **What you are going for** is shown above the question on riichi puzzles: *improve
+  final placement* in the last two hands of a game with uneven scores, *maximize
+  points* otherwise.
+- **Greyed discards** were cut straight from the draw (tsumogiri), as in Mahjong
+  Soul; every other discard was cut from the hand. A small legend under your hand
+  says so on any table that has one. The ponds are random, so which discards are
+  tsumogiri is made up (every cut after a riichi is, as the rules force), and
+  Mortal is told the same.
 
 Everything but the puzzles themselves is live: the app works TileSense's answer out
 again from the table and fails a test if it ever stops matching the stored one, so
@@ -164,6 +172,10 @@ To grow it, start the Mortal sidecar and run, from `flutter_client/`:
 QUIZ_MORTAL_URL=http://127.0.0.1:8790 QUIZ_COUNT=100 QUIZ_SEED=3 \
     flutter test tools/build_quiz.dart
 ```
+
+Puzzles written before the greying existed were marked afterwards with
+`tools/backfill_tsumogiri.dart` (same sidecar, `flutter test tools/backfill_tsumogiri.dart`); it
+re-asks Mortal and never drops a puzzle.
 
 New puzzles are appended after the existing ones; use a seed not used before. Each
 run first re-checks the puzzles already in the file and drops any that no longer

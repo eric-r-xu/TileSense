@@ -2927,6 +2927,16 @@ class AppLocalizationsEn extends AppLocalizations {
       'Plenty of hands left: TileSense plays for points.';
 
   @override
+  String get quizGoalPlacement => 'Goal: improve final placement';
+
+  @override
+  String get quizGoalPoints => 'Goal: maximize points';
+
+  @override
+  String get quizTsumogiriLegend =>
+      'Greyed tiles were cut straight from the draw (tsumogiri).';
+
+  @override
   String get rulesetSanma => 'Sanma';
 
   @override

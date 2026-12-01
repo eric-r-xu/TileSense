@@ -9,6 +9,20 @@ sections below were reconstructed from git history after the fact, purely so
 this file can be navigated — they are not published releases, and a boundary is
 approximate wherever a batch of work spanned more than a day.
 
+## 2026-12-01 — Quiz: tsumogiri greying, goal label, smaller dora box
+
+- Daily quiz: discards cut straight from the draw (tsumogiri) are greyed, as in
+  Mahjong Soul, with a small legend under your hand. The ponds are random, so
+  which discards are tsumogiri is made up (every cut after a riichi is
+  tsumogiri, as forced); the marking is stored in `daily.json` and sent to
+  Mortal, whose rankings were refreshed for the 717 existing puzzles. Live and
+  online games are unchanged.
+- Daily quiz: riichi puzzles say what you are going for (improve final
+  placement, or maximize points) before you answer, not only in the reveal.
+- The dora box shows only the flipped dora indicators (and the ura-dora once a
+  riichi hand wins), at a smaller size, so it no longer reaches into the right
+  player's tiles. Riichi and sanma.
+
 ## 2026-11-30 — Online score screen, call offers and four winds
 
 - Online score screen: Continue now takes effect at once. The table deals the
