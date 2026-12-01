@@ -108,6 +108,11 @@ class SeatState {
   bool ippatsu = false;
   int riichiPondIndex = -1;
 
+  /// Indices into [pond] of discards cut straight from the draw (tsumogiri),
+  /// for a posed table to grey. The live game does not record them, so this
+  /// stays empty there.
+  final Set<int> tsumogiriPond = {};
+
   /// The tile drawn this turn (null once discarded).
   Tile? drawn;
 

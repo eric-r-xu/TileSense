@@ -571,9 +571,11 @@ class TableView extends StatelessWidget {
     });
   }
 
-  /// The 14-tile dead wall: seven columns, two rows. The upper row shows the
-  /// revealed dora indicators; the lower row is ura-dora and stays face down
-  /// until a riichi hand wins the round (real ryuukyoku doesn't reveal it, and
+  /// The revealed dora indicators (up to five, one per kan) and, once a riichi
+  /// hand has won, the ura-dora beneath them. Only flipped tiles are drawn, at
+  /// a small size, so the box stays out of the right seat's way; the dead
+  /// wall's face-down slots carry no information. Ura-dora stays hidden until
+  /// a riichi hand wins the round (real ryuukyoku doesn't reveal it, and
   /// neither does a non-riichi win — the indicators don't count for it).
   Widget _deadWall(Round round) {
     final result = round.result;
@@ -582,37 +584,35 @@ class TableView extends StatelessWidget {
             result.kind == RoundEndKind.ron) &&
         result.winners.any((w) => round.seats[w].riichi);
     final tiles = round.wall.deadWallDisplay(revealUra: revealUra);
-    // Dead-wall slots 4,6,8,10,12 are the dora indicators; in the builder each
-    // revealed one can be tapped off again.
-    int? doraIndexAt(int slot) =>
-        (slot >= 4 && slot.isEven && tiles[slot] != null)
-            ? (slot - 4) ~/ 2
-            : null;
-    List<Widget> row(bool top) => [
-          for (var col = 0; col < 7; col++)
-            Padding(
-              padding: const EdgeInsets.all(0.5),
-              child: switch ((edits, doraIndexAt(col * 2 + (top ? 0 : 1)))) {
-                (final e?, final d?) => GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => e.onRemoveDora(d),
-                    child: TileFace(
-                      tile: tiles[col * 2 + (top ? 0 : 1)],
-                      size: TileSize.normal,
-                    ),
-                  ),
-                _ => TileFace(
-                    tile: tiles[col * 2 + (top ? 0 : 1)],
-                    faceDown: tiles[col * 2 + (top ? 0 : 1)] == null,
-                    size: TileSize.normal,
-                  ),
-              },
-            ),
-        ];
-    // 44-high normal tile + 0.5 padding on both sides, so each label lines up
-    // with its row regardless of whether the URA label is present.
+    // Dead-wall slots 4,6,8,10,12 are the dora indicators and 5,7,9,11,13 the
+    // ura-dora; in the builder each revealed indicator can be tapped off again.
+    final doraSlots = [
+      for (var slot = 4; slot < 14; slot += 2)
+        if (tiles[slot] != null) slot
+    ];
+    final uraSlots = [
+      for (var slot = 5; slot < 14; slot += 2)
+        if (tiles[slot] != null) slot
+    ];
+    Widget tileAt(int slot) {
+      final face = TileFace(tile: tiles[slot], size: TileSize.small);
+      final e = edits;
+      return Padding(
+        padding: const EdgeInsets.all(0.5),
+        child: e != null && slot.isEven
+            ? GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => e.onRemoveDora((slot - 4) ~/ 2),
+                child: face,
+              )
+            : face,
+      );
+    }
+
+    // 30-high small tile + 0.5 padding on both sides, so each label lines up
+    // with its row.
     Widget rowLabel(String t) => SizedBox(
-          height: 45,
+          height: 31,
           child: Center(
             child: Text(t,
                 style: const TextStyle(color: Colors.white54, fontSize: 11)),
@@ -630,9 +630,9 @@ class TableView extends StatelessWidget {
             children: [
               Builder(
                   builder: (context) => rowLabel(context.l10n.doraRowLabel)),
-              Builder(
-                  builder: (context) =>
-                      rowLabel(revealUra ? context.l10n.uraRowLabel : '')),
+              if (uraSlots.isNotEmpty)
+                Builder(
+                    builder: (context) => rowLabel(context.l10n.uraRowLabel)),
             ],
           ),
         ),
@@ -642,8 +642,21 @@ class TableView extends StatelessWidget {
           Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Row(mainAxisSize: MainAxisSize.min, children: row(true)),
-              Row(mainAxisSize: MainAxisSize.min, children: row(false)),
+              // With no indicator left (the builder can remove them all) one
+              // empty slot keeps the box tappable so a dora can be put back.
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                if (doraSlots.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.all(0.5),
+                    child: TileFace(
+                        tile: null, faceDown: true, size: TileSize.small),
+                  ),
+                for (final slot in doraSlots) tileAt(slot),
+              ]),
+              if (uraSlots.isNotEmpty)
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  for (final slot in uraSlots) tileAt(slot),
+                ]),
             ],
           ),
         ),
@@ -667,6 +680,7 @@ class TableView extends StatelessWidget {
         tile: s.pond[i],
         size: TileSize.normal,
         scale: scale,
+        greyed: s.tsumogiriPond.contains(i),
         rotationQuarterTurns: i == s.riichiPondIndex ? 1 : 0,
       );
       if (i != last) return face;

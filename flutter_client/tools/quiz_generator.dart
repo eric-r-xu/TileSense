@@ -439,6 +439,13 @@ QuizTable randomTable(Random r, QuizKind kind,
     hand: hand,
     ponds: ponds,
     riichiAt: riichiAt,
+    // Its own stream, seeded from the ponds, so marking tsumogiri leaves the
+    // tables a seed deals exactly as they were.
+    tsumogiriAt: chooseTsumogiri(
+      [for (final p in ponds) p.length],
+      riichiAt,
+      Random(Object.hashAll([for (final p in ponds) ...p.map((t) => t.index)])),
+    ),
     offered: offered,
     offeredFrom: offeredFrom,
     points: points,

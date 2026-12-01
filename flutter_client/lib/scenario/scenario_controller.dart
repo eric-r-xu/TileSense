@@ -631,6 +631,7 @@ class ScenarioController extends ChangeNotifier implements GuideHost {
       dst.kita = List.of(src.kita);
       dst.riichi = src.riichi;
       dst.riichiPondIndex = src.riichiPondIndex;
+      dst.tsumogiriPond.addAll(src.tsumogiriAt);
       // A seat's void suit shows on the table once it is named; the guide
       // reads an opponent's only because the builder says it has been shown.
       dst.voidSuit = src.voidSuit;

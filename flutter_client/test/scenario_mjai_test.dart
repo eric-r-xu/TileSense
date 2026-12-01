@@ -163,6 +163,19 @@ void main() {
         ..riichiPondIndex = 1;
       expect(flagsOf(scenarioMjaiEvents(sc)!, 0), [true, true, true]);
     });
+
+    test('a table that knows sends your cuts and everyone\'s as marked', () {
+      final sc = table(drawn: '9p')..tsumogiriKnown = true;
+      pond(sc, 0, 'E 9s N');
+      pond(sc, 1, 'S W');
+      sc.seats[0].tsumogiriAt.add(1);
+      sc.seats[1].tsumogiriAt.add(0);
+      final events = scenarioMjaiEvents(sc)!;
+      expect(flagsOf(events, 0), [false, true, false]);
+      expect(flagsOf(events, 1), [true, false]);
+      // A tedashi has you draw a tile you hold, so the hand still ends as posed.
+      expect(replayHand(events), mjai(sc.hand));
+    });
   });
 
   test('your pon is made on its target\'s cut, and paid for from your pond',

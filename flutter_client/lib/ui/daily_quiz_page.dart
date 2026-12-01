@@ -708,6 +708,22 @@ class _DailyQuizPageState extends State<DailyQuizPage> {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               QuizRulesBadge(_puzzle.ruleset),
+              if (_puzzle.ruleset.isRiichi)
+                Container(
+                  key: const Key('quizGoal'),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(
+                    border: Border.all(color: Colors.white24),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                      quizSituation(_puzzle.table).placementFocus
+                          ? l10n.quizGoalPlacement
+                          : l10n.quizGoalPoints,
+                      style:
+                          const TextStyle(color: Colors.white70, fontSize: 13)),
+                ),
               if (widget.total > 1)
                 Text(l10n.quizProgress(widget.number, widget.total),
                     key: const Key('quizProgress'),
@@ -727,6 +743,22 @@ class _DailyQuizPageState extends State<DailyQuizPage> {
               style: const TextStyle(color: Colors.white54, fontSize: 13)),
           const SizedBox(height: 4),
           _hand(),
+          if (_puzzle.table.tsumogiriAt.any((s) => s.isNotEmpty)) ...[
+            const SizedBox(height: 8),
+            Row(
+              key: const Key('quizTsumogiriLegend'),
+              children: [
+                const TileFace(
+                    type: TileType.pin5, size: TileSize.tiny, greyed: true),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(l10n.quizTsumogiriLegend,
+                      style:
+                          const TextStyle(color: Colors.white54, fontSize: 12)),
+                ),
+              ],
+            ),
+          ],
           const SizedBox(height: 16),
           Text(l10n.quizChoose,
               style: const TextStyle(color: Colors.white54, fontSize: 13)),

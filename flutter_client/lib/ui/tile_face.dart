@@ -57,6 +57,7 @@ class TileFace extends StatelessWidget {
     this.highlightColor,
     this.borderColorOverride,
     this.dimmed = false,
+    this.greyed = false,
     this.rotationQuarterTurns = 0,
     this.showIndex = true,
     this.hovered = false,
@@ -84,6 +85,11 @@ class TileFace extends StatelessWidget {
   /// tile that is both the drawn tile and a top choice).
   final Color? borderColorOverride;
   final bool dimmed;
+
+  /// A grey wash over a face-up tile, the way Mahjong Soul marks a tsumogiri
+  /// discard. Unlike [dimmed] the tile stays solid, so it still reads as lying
+  /// on the table.
+  final bool greyed;
   final int rotationQuarterTurns;
   final bool showIndex;
 
@@ -324,6 +330,13 @@ class TileFace extends StatelessWidget {
     }
 
     Widget result = face;
+    if (greyed && !faceDown && _type != null) {
+      result = ColorFiltered(
+        colorFilter:
+            const ColorFilter.mode(Color(0x59707070), BlendMode.srcATop),
+        child: result,
+      );
+    }
     if (rotationQuarterTurns != 0) {
       result = RotatedBox(quarterTurns: rotationQuarterTurns, child: result);
     }

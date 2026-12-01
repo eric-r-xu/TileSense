@@ -52,8 +52,15 @@ class ScenarioSeat {
   /// always has at least one discard.
   int riichiPondIndex = -1;
 
+  /// Indices into [pond] of discards cut straight from the draw (tsumogiri),
+  /// which the table greys like Mahjong Soul does. Everything else was cut
+  /// from the hand (tedashi). Only a quiz table knows these; see
+  /// [Scenario.tsumogiriKnown].
+  final Set<int> tsumogiriAt = {};
+
   void clear() {
     pond.clear();
+    tsumogiriAt.clear();
     melds.clear();
     flowers.clear();
     kita.clear();
@@ -149,6 +156,12 @@ class Scenario {
   /// Null in the 14-tile discard read.
   Tile? offered;
   int offeredFrom = 1;
+
+  /// True when every seat's [ScenarioSeat.tsumogiriAt] says how each discard
+  /// was really cut, yours included. Otherwise (a table built by hand) the
+  /// ponds say nothing of it, and Mortal is told your cuts were all tsumogiri
+  /// and the others' tedashi, apart from the forced cuts after a riichi.
+  bool tsumogiriKnown = false;
 
   /// Your own seat wind. It decides your seat's yakuhai, and — when it is East
   /// — that you are the dealer, worth half again on a win and more to deal
@@ -381,6 +394,7 @@ class Scenario {
   String _seatWord(int seat) => kScenarioSeatNames[seat];
 
   void clear() {
+    tsumogiriKnown = false;
     hand.clear();
     winType = null;
     winByTsumo = true;

@@ -11,6 +11,8 @@
 /// `tools/build_quiz.dart`, which keeps only the tables both agree on.
 library;
 
+import 'dart:math' show Random;
+
 import 'package:mahjong_core/hong_kong/hong_kong_rules.dart';
 import 'package:mahjong_core/mjai.dart';
 import 'package:mahjong_core/round.dart' show CallType;
@@ -115,6 +117,7 @@ class QuizTable {
     required this.hand,
     required this.ponds,
     required this.riichiAt,
+    this.tsumogiriAt = const [{}, {}, {}, {}],
     this.offered,
     this.offeredFrom = 1,
     this.points = const [25000, 25000, 25000, 25000],
@@ -147,6 +150,10 @@ class QuizTable {
   /// Per seat, the pond index of the riichi declaration, or -1.
   final List<int> riichiAt;
 
+  /// Per seat, the pond indices cut straight from the draw (tsumogiri); the
+  /// rest were cut from the hand. Greyed on the table and told to Mortal.
+  final List<Set<int>> tsumogiriAt;
+
   /// Every seat's score, you first. Uneven scores are what make placement
   /// matter in the last hands.
   final List<int> points;
@@ -169,6 +176,7 @@ class QuizTable {
           for (final seat in s.seats) [for (final t in seat.pond) t.type],
         ],
         riichiAt: [for (final seat in s.seats) seat.riichiPondIndex],
+        tsumogiriAt: [for (final seat in s.seats) Set.of(seat.tsumogiriAt)],
         offered: s.offered?.type,
         offeredFrom: s.offeredFrom,
         points: List.of(s.points),
@@ -181,6 +189,7 @@ class QuizTable {
     s.ruleset = ruleset;
     s.minimumFaan = minimumFaan;
     s.clear();
+    s.tsumogiriKnown = true;
     s.roundWind = roundWind;
     s.dealer = dealer;
     s.honba = honba;
@@ -199,6 +208,7 @@ class QuizTable {
       }
       s.seats[i].riichiPondIndex = riichiAt[i];
       s.seats[i].riichi = riichiAt[i] >= 0;
+      s.seats[i].tsumogiriAt.addAll(tsumogiriAt[i]);
     }
     s.offered = offered == null ? null : s.mint(offered!);
     s.offeredFrom = offeredFrom;
@@ -226,6 +236,10 @@ class QuizTable {
           for (final p in ponds) [for (final t in p) t.code],
         ],
         if (riichiAt.any((i) => i >= 0)) 'riichiAt': riichiAt,
+        if (tsumogiriAt.any((s) => s.isNotEmpty))
+          'tsumogiri': [
+            for (final s in tsumogiriAt) (s.toList()..sort()),
+          ],
         if (offered != null) 'offered': offered!.code,
         if (offered != null) 'offeredFrom': offeredFrom,
         if (points.toSet().length > 1) 'points': points,
@@ -249,6 +263,11 @@ class QuizTable {
       hand: tiles(json['hand']),
       ponds: [for (final p in json['ponds']! as List) tiles(p)],
       riichiAt: (json['riichiAt'] as List?)?.cast<int>() ?? [-1, -1, -1, -1],
+      tsumogiriAt: [
+        for (final s in (json['tsumogiri'] as List?) ??
+            const [<int>[], <int>[], <int>[], <int>[]])
+          (s as List).cast<int>().toSet(),
+      ],
       offered: json['offered'] == null
           ? null
           : tileOfCode(json['offered']! as String),
@@ -258,6 +277,28 @@ class QuizTable {
     );
   }
 }
+
+/// Which discards were cut straight from the draw (tsumogiri), per seat, for a
+/// table whose ponds are drawn at random and so say nothing of how each tile
+/// left the hand. After a seat's riichi every cut is forced tsumogiri; before
+/// it, each is tsumogiri with chance [rate]. [forcedOnly] keeps just the forced
+/// ones, which Mortal was already told.
+List<Set<int>> chooseTsumogiri(
+  List<int> pondLengths,
+  List<int> riichiAt,
+  Random rng, {
+  double rate = 0.3,
+  bool forcedOnly = false,
+}) =>
+    [
+      for (var seat = 0; seat < pondLengths.length; seat++)
+        {
+          for (var i = 0; i < pondLengths[seat]; i++)
+            if ((riichiAt[seat] >= 0 && i > riichiAt[seat]) ||
+                (!forcedOnly && rng.nextDouble() < rate))
+              i,
+        },
+    ];
 
 /// How far into the hand it is, by the wall left.
 enum QuizStage { early, middle, late }

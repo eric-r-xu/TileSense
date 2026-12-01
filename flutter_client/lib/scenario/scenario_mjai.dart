@@ -4,9 +4,16 @@
 /// cut, each of your calls spends one pond tile, and your starting hand is
 /// whatever that leaves.
 ///
-/// A discard is tsumogiri for you, and for any seat after its riichi, where
-/// the rules force it; every other opponent discard is sent as tedashi, since a
-/// posed table does not say which it was.
+/// A discard is tsumogiri for any seat after its riichi, where the rules force
+/// it. Beyond that it depends on [Scenario.tsumogiriKnown]. A table that knows
+/// (a quiz) sends every seat's discards as it marks them. One that does not (a
+/// table built by hand) sends all of yours as tsumogiri and everyone else's as
+/// tedashi, since it does not say which they were.
+///
+/// To make one of your cuts a tedashi, the history has you draw a tile you
+/// still hold and cut the pond tile from your starting hand instead, so your
+/// hand ends up as posed. That takes a held tile per tedashi cut; past thirteen
+/// the rest are sent as tsumogiri.
 ///
 /// Only your own draws are sent. The other seats' are never checked, and
 /// leaving them out lets hidden filler draws set the wall to exactly the
@@ -31,6 +38,8 @@ List<MjaiEvent>? scenarioMjaiEvents(Scenario sc) {
       sc.isDiscardRead ? sc.hand.sublist(0, sc.hand.length - 1) : sc.hand;
 
   final start = [for (final t in hand) mjaiTile(t)];
+  // Held tiles not yet used as the draw behind a tedashi cut.
+  final spare = List.of(start);
   final turns = List.generate(4, (_) => <List<MjaiEvent>>[]);
   var draws = 0;
   List<MjaiEvent> draw(int seat, String tile) {
@@ -54,14 +63,28 @@ List<MjaiEvent>? scenarioMjaiEvents(Scenario sc) {
       // Once a seat has declared riichi its hand is locked: every later cut
       // is the tile it just drew. Mortal reads tsumogiri against tedashi, so
       // a riichi seat's pond must not look like it kept cutting from hand.
-      // The posed table can't say how the other discards were made, so they
-      // stay tedashi, apart from your own draws.
+      // Past that, only a table that knows says which cuts were tsumogiri;
+      // one that does not sends yours so and the rest as tedashi.
       final locked = s.riichi && p > s.riichiPondIndex;
+      final marked = s.tsumogiriAt.contains(p);
       p++;
+      var tsumogiri =
+          drawn && (locked || marked || (you && !sc.tsumogiriKnown));
+      var drew = tile;
+      if (drawn && you && sc.tsumogiriKnown && !tsumogiri) {
+        if (spare.isEmpty) {
+          tsumogiri = true;
+        } else {
+          drew = spare.removeAt(0);
+          start
+            ..remove(drew)
+            ..add(tile);
+        }
+      }
       return [
-        if (drawn) ...draw(s.seat, tile),
+        if (drawn) ...draw(s.seat, drew),
         if (riichi) {'type': 'reach', 'actor': s.seat},
-        dahai(s.seat, tile, tsumogiri: drawn && (you || locked)),
+        dahai(s.seat, tile, tsumogiri: tsumogiri),
         if (riichi) {'type': 'reach_accepted', 'actor': s.seat},
       ];
     }

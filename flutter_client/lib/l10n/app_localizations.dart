@@ -5161,6 +5161,24 @@ abstract class AppLocalizations {
   /// **'Plenty of hands left: TileSense plays for points.'**
   String get quizFocusPoints;
 
+  /// No description provided for @quizGoalPlacement.
+  ///
+  /// In en, this message translates to:
+  /// **'Goal: improve final placement'**
+  String get quizGoalPlacement;
+
+  /// No description provided for @quizGoalPoints.
+  ///
+  /// In en, this message translates to:
+  /// **'Goal: maximize points'**
+  String get quizGoalPoints;
+
+  /// No description provided for @quizTsumogiriLegend.
+  ///
+  /// In en, this message translates to:
+  /// **'Greyed tiles were cut straight from the draw (tsumogiri).'**
+  String get quizTsumogiriLegend;
+
   /// No description provided for @rulesetSanma.
   ///
   /// In en, this message translates to:
