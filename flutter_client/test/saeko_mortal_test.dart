@@ -170,6 +170,33 @@ void main() {
       expect(ended, hands, reason: 'the game stalled');
     }
 
+    testWidgets('a forced riichi discard takes 300 ms and skips Mortal',
+        (tester) async {
+      final mortal = _FakeMortal();
+      final game = GameController(seed: 7, seatCharacters: seats, mortal: mortal);
+      try {
+        game.togglePause();
+        await tester.pump(const Duration(seconds: 2));
+        final round = game.round;
+        final hand = parseTiles('111p 456p 789s 234s E 9p');
+        final drawn = hand.last;
+        round.seats[1]
+          ..hand = hand
+          ..drawn = drawn
+          ..riichi = true;
+        round.turn = 1;
+        round.phase = RoundPhase.discarding;
+        game.togglePause();
+        await tester.pump(const Duration(milliseconds: 299));
+        expect(round.seats[1].allDiscards, isEmpty);
+        await tester.pump(const Duration(milliseconds: 1));
+        expect(round.seats[1].allDiscards.single, same(drawn));
+        expect(mortal.asked, isNot(contains(1)));
+      } finally {
+        game.dispose();
+      }
+    });
+
     testWidgets('every bot asks Mortal, and a failing Mortal falls back',
         (tester) async {
       Sfx.i.enabled = false;

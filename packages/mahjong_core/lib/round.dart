@@ -934,6 +934,16 @@ class Round {
 
   // --- queries -----------------------------------------------------------
 
+  /// The drawn tile when a declared riichi leaves no other turn action.
+  Tile? forcedRiichiDiscard(int seat) {
+    if (phase != RoundPhase.discarding || turn != seat) return null;
+    final s = seats[seat];
+    if (!_locked(s) || s.drawn == null) return null;
+    if (canTsumo(seat) || canKita(seat) || closedKanTypes(seat).isNotEmpty ||
+        canDeclareKyuushu(seat)) return null;
+    return s.drawn;
+  }
+
   List<Tile> legalDiscards(int seat) {
     if (_flowerSeat != null) return const [];
     final s = seats[seat];

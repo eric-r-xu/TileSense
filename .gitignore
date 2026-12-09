@@ -17,6 +17,11 @@ flutter_client/tools
 flutter_client/scripts/*
 /model_training
 
+CL*.md
+flutter_client/e2e/node_modules/
+flutter_client/e2e/test-results/
+flutter_client/e2e/playwright-report/
+
 # Mobile releases exported outside the build directories
 *.aab
 *.apk

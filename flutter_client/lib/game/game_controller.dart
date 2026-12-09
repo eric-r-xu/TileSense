@@ -1125,7 +1125,12 @@ class GameController extends ChangeNotifier implements TableGameHost {
   // maximum this table's discard/call/riichi tiles are allowed to slow the
   // game down by — so their travel animations (see TableView) have room to
   // read as movement rather than a snap, without the table feeling sluggish.
-  Duration get _stepDelay => Duration(milliseconds: fastMode ? 552 : 1104);
+  Duration get _stepDelay {
+    final forced = round.turn != kHumanSeat &&
+        round.forcedRiichiDiscard(round.turn) != null;
+    if (forced) return Duration(milliseconds: fastMode ? 150 : 300);
+    return Duration(milliseconds: fastMode ? 552 : 1104);
+  }
 
   void _scheduleLoop() {
     if (_disposed || paused || (_loopTimer?.isActive ?? false)) return;
@@ -1757,6 +1762,8 @@ class GameController extends ChangeNotifier implements TableGameHost {
 
   /// [seat]'s turn from its bot, or null while Mortal is still thinking.
   BotTurn? _botTurn(int seat) {
+    final forced = round.forcedRiichiDiscard(seat);
+    if (forced != null) return BotTurn(discard: forced);
     final bot = _bots[seat];
     if (!_playsMortal(seat)) return bot.decideTurn(round, seat);
     return _askMortalMove(seat, (reply) => MortalMove.turn(reply, round, seat),
