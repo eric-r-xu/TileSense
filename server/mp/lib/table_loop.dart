@@ -480,12 +480,13 @@ class TableLoop {
   /// (it ran through a call window); the pause only makes up the difference.
   Future<void> _applyBotTurn(int seat, {DateTime? shownAt}) async {
     // Right after this seat's call, its bubble is still up on every client.
+    final forced = round.forcedRiichiDiscard(seat);
     final pace = _justCalled == seat && _afterCallPace > _botTurnPace
         ? _afterCallPace
-        : _botPace();
+        : forced != null ? _botTurnPace ~/ 3 : _botPace();
     _justCalled = null;
     shownAt ??= DateTime.now();
-    final decision = await _botTurn(seat);
+    final decision = forced != null ? BotTurn(discard: forced) : await _botTurn(seat);
     if (_ended) return;
     if (decision.tsumo) {
       round.declareTsumo(seat);

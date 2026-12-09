@@ -445,41 +445,53 @@ Thank you to the below players whose testing, suggestions and bug reports helped
 
 ᵗʰᵃᶰᵏᵧₒᵤ!   ✌︎㋡
 
+- **Alex**:
+  - Daily Quiz feedback
+    - grey out tsumogiri (tiles discarded straight from the draw) for more accurate and detailed analysis
+    - show the goal before the player answers, so players know whether to improve their final placement or maximize points
+- **Colin**:
+  - flagging dora blocking the right player's tiles, leading to development of a smaller abridged dora section
 - **Helen W**:
-  - testing and validating multiplayer functionality between China and the USA.
-  - identifying slow home-screen loading on slower connections and locations, which prompted audio caching that cut startup time.
+  - testing and validating multiplayer functionality between China and the USA
+  - identifying slow home-screen loading on slower connections and locations, which prompted audio caching that cut startup time
 - **Jesse C**:
-  - identifying riichi exhaustive draws that wrongly advanced the dealer while the dealer was tenpai.
+  - identifying riichi exhaustive draws that wrongly advanced the dealer while the dealer was tenpai
   - introducing the project to two critical resources:
-    - [Euophrys's Mahjong Efficiency Trainer](https://euophrys.itch.io/mahjong-efficiency-trainer), which underpins TileSense's shanten and ukeire calculations.
-    - [Hitori Mahjong Renshuuki (HMR)](https://pathofhouou.blogspot.com/2019/05/training-tool-hitori-mahjong-simulator.html), used to validate the baseline EV calculations.
+    - [Euophrys's Mahjong Efficiency Trainer](https://euophrys.itch.io/mahjong-efficiency-trainer), which underpins TileSense's shanten and ukeire calculations
+    - [Hitori Mahjong Renshuuki (HMR)](https://pathofhouou.blogspot.com/2019/05/training-tool-hitori-mahjong-simulator.html), used to validate the baseline EV calculations
 - **Mark G**:
-  - recommending [Flutter](https://flutter.dev/) to start the cross-platform work.
+  - recommending[Flutter](https://flutter.dev/), Google's open-source UI toolkit for building iOS, Android, web, desktop and embedded apps from a single codebase, which cuts development and maintenance effort versus separate Swift/Kotlin/web apps and, because it draws its own UI, delivers consistent behavior across platforms and OS versions
 - **Matt S**:
-  - suggesting larger opponent tiles for visibility.
-  - pointing out that the round winner wasn't clear.
+  - proposing larger opponent tiles for better visibility, and pointing out that the round winner could be more clear
 - **Melissa R**:
-  - suggesting larger buttons and more space between controls that are less close to the edge of the screen on mobile.
+  - suggesting larger action buttons and more space between controls that are less close to the edge of the screen on mobile
+  - lots of online playtesting
 - **Raymond C**:
-  - calling out that tutorial tiles and red lettering were too small in the `Learn to Play` module.
-  - noting that tile dragging and button meanings weren't intuitive, which inspired the guided UI walkthrough.
+  - calling out that tutorial tiles and red lettering were too small in the `Learn to Play` module
+  - noting that tile dragging and button meanings weren't intuitive, which inspired the guided UI walkthrough
 - **Raymond M**:
-  - identifying missed pinfu yaku scoring.
-  - identifying illegal closed kans after declaring riichi.
-  - reporting that a complete hand in the Hand Builder wasn't recognised as a win or scored, and left no clear next step.
-  - reporting that a new single-player game started from the Menu still showed the last game's final scores.
-  - identifying missing chi choices when more than one sequence was available.
-  - identifying the score-screen auto-continue countdown resetting to 20 seconds after pressing Resume.
-  - identifying the winner wrongly collecting a riichi deposit when the declaration tile was ronned.
-  - suggesting the Auto-Pass calling feature.
-  - suggesting UX layout improvements.
-- **Robert K**:
-  - inspiring the `Learn to Play` module.
+  - Scoring and rules bugs
+    - Missed pinfu yaku scoring
+    - Illegal closed kans allowed after declaring riichi
+    - Winner wrongly collecting the riichi deposit when the riichi declaration tile was the winning tile
+  - Calling and win flow
+    - Missing chi choices when more than one sequence was available
+    - No auto-win button, so players can't choose their winning tile
+  - Hand Builder and game state bugs
+    - A complete hand in the Hand Builder wasn't recognised as a win or scored, and left no clear next step
+    - A new single-player game started from the Menu still showed the last game's final scores
+    - Score-screen auto-continue countdown reset to 20 seconds after pressing Resume
+  - Performance and audio issues
+    - Delayed or missing sound on Android
+    - Delays on model bots' riichi discards
+  - Feature and UX suggestions
+    - Auto-Pass calling feature
+    - UX layout improvements
 - **Sherman L**:
-  - suggesting a single-player rewind feature to undo a decision mid-game against AI opponents.
+  - suggesting a single-player rewind feature to undo a decision mid-game against AI opponents
 - **Vilay K**:
-  - identifying speed improvements.
-  - inspiring the `Learn to Play` module by pointing out that the app isn't beginner friendly, and suggesting Hong Kong rules with a 0 point minimum, the easiest mahjong variant, as the default for new players.
+  - inspiring the `Learn to Play` module and variant defaults to enhance beginner friendliness
+  - flagging that portrait mode was allowed on Android, which led to forcing landscape mode
 
 Thank you to everyone else who shared feedback. If I've missed you and you'd like
 to be credited, please get in touch.

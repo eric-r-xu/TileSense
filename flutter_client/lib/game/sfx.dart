@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import 'audio_assets.dart';
 import 'audio_backend.dart';
 
 /// Generic UI blips (`click` / `hint` / `score_count`), played for every seat.
@@ -159,7 +160,7 @@ class VoicePlaybackQueue {
 /// Fire-and-forget sound player.
 ///
 /// Browsers use a dedicated Web Audio backend with one shared `AudioContext`;
-/// native apps retain the existing two-channel `audioplayers` implementation.
+/// native apps use `audioplayers` with a separate channel for voices.
 /// The voice channel is serial on both so one line completes (or reaches its
 /// watchdog) before the next begins.
 class Sfx {
@@ -204,7 +205,7 @@ class Sfx {
     // A tile discard has no other action sound of its own — riichi, a call
     // or a kan all take priority over this one when a discard also declares
     // or completes one of those — so this is the plain tile-on-table clink.
-    SfxKind.discard: 'TileClink.wav',
+    SfxKind.discard: discardSoundAsset,
   };
 
   /// Per-character voice assets. `null` means that character has no recording
