@@ -4,6 +4,8 @@
 
 ---
 
+<a href="https://apps.apple.com/us/app/tilesense/id6838486878"><img src="https://tools.applemediaservices.com/api/badges/download-on-the-app-store/black/en-us?size=250x83" alt="Download TileSense on the App Store" height="56"></a>
+
 **[Play in your browser](https://app.ericrxu.com/tilesense/)**
 
 TileSense is a mahjong game and trainer for seven variants: 🇯🇵 Japanese riichi,
