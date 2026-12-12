@@ -19,6 +19,7 @@ import 'client_id_text.dart';
 import 'hand_view.dart';
 import 'language_button.dart';
 import 'phone_menu.dart';
+import 'opponent_tile_setting.dart';
 import 'rules_reader.dart';
 import 'ruleset_badge.dart';
 import 'scoring_view.dart';
@@ -154,6 +155,7 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
                             minimumPoints: game.minimumPoints),
                       ),
                     ],
+                    [const OpponentTileToggle(showLabel: true)],
                   ]),
                   const SizedBox(height: 8),
                   Text(
@@ -329,6 +331,7 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
                       minimumFaan: game.minimumFaan,
                       minimumPoints: game.minimumPoints),
                 ),
+                const OpponentTileToggle(),
                 IconButton(
                   key: const Key('soundToggle'),
                   tooltip: game.soundOn

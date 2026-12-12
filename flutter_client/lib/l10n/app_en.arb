@@ -178,6 +178,8 @@
   "autoPlayOffTooltip": "Auto-Play is off — you play your seat.\nTap to let TileSensor play it by the guide.",
   "on": "On",
   "off": "Off",
+  "alsoOnAppStore": "Also available on the App Store",
+  "faceOpponentTiles": "Face opponent tiles toward me",
   "soundCaption": "SOUND",
   "soundOnTooltip": "Sound on — tap to mute",
   "soundOffTooltip": "Sound off — tap to unmute",

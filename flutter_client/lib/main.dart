@@ -6,6 +6,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:url_launcher/link.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'game/app_update.dart' as upd;
@@ -40,6 +41,8 @@ import 'ui/language_button.dart';
 import 'ui/learn_to_play_page.dart';
 import 'ui/online_page.dart' deferred as online;
 import 'ui/phone_menu.dart';
+import 'ui/tile_face.dart' show phoneTileBoost;
+import 'ui/opponent_tile_setting.dart';
 import 'ui/practice_page.dart';
 import 'ui/ruleset_badge.dart';
 import 'ui/feature_loader.dart';
@@ -55,7 +58,7 @@ import 'ui/theme.dart';
 bool get _nativeAndroid =>
     !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   if (_nativeAndroid) {
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
@@ -69,6 +72,7 @@ void main() {
   // call satisfies mobile browser autoplay policy. Its web implementation also
   // keeps the native stub a true no-op.
   armFirstGestureUnlock();
+  await OpponentTileSetting.load();
   runApp(const TileSenseApp());
   // Paint the menu before warming shared effects. Voices wait for a table.
   if (kIsWeb) {
@@ -1863,6 +1867,7 @@ class _GamePageState extends State<GamePage> {
                       // The language picker on this screen (on a phone it is in
                       // the Menu sheet instead).
                       const LanguageButton(compact: true),
+                      const OpponentTileToggle(),
                       const SizedBox(width: 4),
                       _barTile(
                         caption: context.l10n.soundCaption,
@@ -2419,6 +2424,28 @@ class _WelcomeScreen extends StatelessWidget {
                                 fontSize: 18, fontWeight: FontWeight.bold)),
                       ),
                     ],
+                    if (kIsWeb)
+                      Link(
+                        uri: Uri.parse(
+                            'https://apps.apple.com/us/app/tilesense/id6838486878'),
+                        target: LinkTarget.blank,
+                        builder: (context, followLink) => TextButton(
+                          onPressed: followLink,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(context.l10n.alsoOnAppStore,
+                                  style: const TextStyle(fontSize: 18, color: Colors.white70)),
+                              Padding(
+                                padding: EdgeInsets.all(16 * phoneTileBoost(context)),
+                                child: Image.asset('assets/app_store_badge.png',
+                                    height: 64 * phoneTileBoost(context),
+                                    excludeFromSemantics: true),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ),

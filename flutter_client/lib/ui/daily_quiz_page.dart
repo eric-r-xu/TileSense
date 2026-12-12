@@ -479,8 +479,13 @@ class _DailyQuizPageState extends State<DailyQuizPage> {
   /// the cut or call has to be weighed in.
   Widget _situation(AppLocalizations l10n) {
     final t = quizSituation(_puzzle.table);
-    final wind =
-        l10n.localeName == 'en' ? t.roundWind.label : t.roundWind.kanji;
+    // Kanji read naturally in the Asian languages; Spanish and Portuguese
+    // name the wind in words.
+    final wind = switch (l10n.localeName) {
+      'en' => t.roundWind.label,
+      'es' || 'pt' => l10n.windName(t.roundWind),
+      _ => t.roundWind.kanji,
+    };
     final lines = [
       l10n.quizRoundLine(wind, t.hand, t.handsLeft),
       l10n.quizTimingLine(

@@ -14,6 +14,7 @@ import 'package:mahjong_core/meld.dart';
 import 'package:mahjong_core/round.dart';
 import 'package:mahjong_core/ruleset.dart' show Ruleset;
 import 'meld_row.dart';
+import 'opponent_tile_setting.dart';
 import 'ruleset_flag.dart';
 import 'tile_face.dart';
 import 'tilesensor.dart';
@@ -82,9 +83,7 @@ class TableView extends StatelessWidget {
   final TableEdits? edits;
 
   static const int _pondCols = 6;
-  // Discard tiles render up to 50% larger than the authored `TileSize.normal`
-  // step — all four ponds alike — on a table tall enough for it.
-  static const double _pondScale = 1.5;
+  static const double _pondScale = 1.875;
 
   /// The most an opponent's open melds are drawn at: 50% larger than the
   /// authored `TileSize.small`. See [_meldScaleFor].
@@ -118,38 +117,24 @@ class TableView extends StatelessWidget {
   /// only as small as the fullest side seat's column needs to fit in
   /// [_sideMeldRoom] — the across seat's wrap onto another line instead.
   static double _meldScaleFor(Round round) {
+    final headerExtra = round.ruleset.isJapanese
+        ? (_revealsUra(round) ? 2 : 1) * _indicatorRowHeight -
+            _acrossHandRowHeight +
+            2
+        : 0.0;
+    final room = _sideMeldRoom - headerExtra;
     var scale = _meldScaleMax;
     for (final seat in [1, 3]) {
       final melds = round.seats[seat].melds;
       if (melds.isEmpty) continue;
       final length = melds.fold<double>(0, (sum, m) => sum + _meldLength(m));
       final gaps = 4.0 * (melds.length - 1);
-      scale = math.min(scale, (_sideMeldRoom - gaps) / length);
+      scale = math.min(scale, (room - gaps) / length);
     }
     return scale.clamp(_meldScaleMin, _meldScaleMax).toDouble();
   }
 
-  /// The smallest pond tiles ever get, on a table too short for the full
-  /// [_pondScale] — see [_pondScaleFor].
-  static const double _minPondScale = 1.0;
-
-  /// Felt kept between a full pond and whatever sits beyond it.
   static const double _pondMargin = 3;
-
-  /// The pond scale at which the across pond, the pill and your pond — each
-  /// pond at its fullest, four rows behind a riichi stick — exactly fill a
-  /// band [height] tall, capped at [_pondScale]. A tall table (a tablet)
-  /// gets the full size; the phone-shaped one gives up a few percent rather
-  /// than let a long game's fourth row run into the seats.
-  static double _pondScaleFor(double height) {
-    // 2 · _pondBoxH(s) + pill + gaps + margins = height, with
-    // _pondBoxH(s) = 20 + 176·s.
-    const fixed =
-        2 * 20 + _statusPillHeight + 2 * _statusPillGap + 2 * _pondMargin;
-    return ((height - fixed) / (2 * 176))
-        .clamp(_minPondScale, _pondScale)
-        .toDouble();
-  }
 
   /// Height of the across seat's face-down hand, on its own row along the
   /// top of the felt, under their portrait up in the app bar: full size, the
@@ -183,9 +168,6 @@ class TableView extends StatelessWidget {
   /// to fit between them, and the centre ponds' corners stay clear.
   static const double _minSidePondInset = 120;
 
-  /// The smallest a narrow table shrinks the ponds to.
-  static const double _minNarrowPondScale = 0.6;
-
   /// Width of each side seat's column (placard, hand and melds).
   static const double _sideSeatWidth = 152;
 
@@ -193,9 +175,18 @@ class TableView extends StatelessWidget {
   /// the side seats' size, and short enough to sit inside the 50px bar.
   static const double _barPortraitSize = 44;
 
-  /// Room the across seat's row leaves at each end for Riichi's dead wall:
-  /// seven tiles and its DORA/URA labels, plus a little felt.
-  static const double _deadWallClearance = 7 * 33 + 50 + 8;
+  // Five enlarged indicators, their label, and a gap from the across hand.
+  static const double _indicatorScale = 1.25;
+  static const double _indicatorRowHeight = 44 * _indicatorScale + 1;
+  static const double _deadWallClearance = 5 * (32 * _indicatorScale + 1) + 78;
+
+  static bool _revealsUra(Round round) {
+    final result = round.result;
+    return result != null &&
+        (result.kind == RoundEndKind.tsumo ||
+            result.kind == RoundEndKind.ron) &&
+        result.winners.any((w) => round.seats[w].riichi);
+  }
 
   /// How far down from the top of the table anything pinned to its top-left
   /// corner (the guide panel) starts. The corner is otherwise empty — the
@@ -218,17 +209,13 @@ class TableView extends StatelessWidget {
   // normal tile (32w / 44h) · scale + EdgeInsets.all(0.5) on both sides.
   static double _pondTileW(double scale) => 32 * scale + 1;
   static double _pondTileH(double scale) => 44 * scale + 1;
-  // Fixed footprint: one riichi stick + four full rows. Anchored top-left so
-  // earlier tiles stay put as later rows come in.
-  static double _pondBoxW(double scale) =>
-      // Room for a turned tile: 44 wide against a normal tile's 32.
-      _pondCols * _pondTileW(scale) + 12 * scale + 1;
-  static double _pondBoxH(double scale) => 16 + 4 * _pondTileH(scale);
-
   @override
-  Widget build(BuildContext context) => GoldScope(
-        types: game.round.goldTypes,
-        child: _buildTable(context),
+  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
+        valueListenable: OpponentTileSetting.enabled,
+        builder: (context, _, __) => GoldScope(
+          types: game.round.goldTypes,
+          child: _buildTable(context),
+        ),
       );
 
   Widget _buildTable(BuildContext context) {
@@ -241,34 +228,8 @@ class TableView extends StatelessWidget {
         children: [
           Column(
             children: [
-              if (acrossInBar && round.ruleset.isSanma)
-                // Sanma: nobody sits across. The row keeps its height so the
-                // ponds sit where they always do.
-                const SizedBox(height: _acrossHandRowHeight)
-              else if (acrossInBar)
-                // The across seat's face-down hand, straight under their
-                // portrait in the app bar.
-                SizedBox(
-                  height: _acrossHandRowHeight,
-                  child: Center(
-                    child: FittedBox(
-                      key: const Key('acrossHand'),
-                      child: _OpponentHand(
-                          game: game,
-                          seat: 2,
-                          vertical: false,
-                          towards: AxisDirection.up),
-                    ),
-                  ),
-                )
-              else if (round.ruleset.isSanma)
-                SizedBox(
-                  height: _acrossHandRowHeight,
-                  child: Center(child: EmptySeatNote(ruleset: round.ruleset)),
-                )
-              else
-                _opponentRow(round, 2),
-              const SizedBox(height: 2),
+              _tableHeader(round),
+              SizedBox(height: round.ruleset.isJapanese ? 4 : 2),
               Expanded(
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -325,15 +286,6 @@ class TableView extends StatelessWidget {
               ),
             ),
 
-          // Dead wall — top-right. Hong Kong and Taiwanese have no dora to
-          // show here; their flowers sit beside each seat's own placard
-          // instead.
-          if (!round.ruleset.isChineseStyle)
-            Positioned(
-              top: 0,
-              right: 0,
-              child: _deadWall(round),
-            ),
           // Fuzhou has no dora either, but one tile names the wild Gold, face
           // up once the dealer flips it.
           if (round.ruleset.isFuzhou)
@@ -345,6 +297,49 @@ class TableView extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  Widget _tableHeader(Round round) {
+    final Widget across;
+    if (round.ruleset.isSanma) {
+      across = SizedBox(
+        height: _acrossHandRowHeight,
+        child: acrossInBar
+            ? null
+            : Center(child: EmptySeatNote(ruleset: round.ruleset)),
+      );
+    } else if (acrossInBar) {
+      across = SizedBox(
+        height: _acrossHandRowHeight,
+        child: Center(
+            child: FittedBox(
+          key: const Key('acrossHand'),
+          child: _OpponentHand(
+              game: game, seat: 2, vertical: false, towards: AxisDirection.up),
+        )),
+      );
+    } else {
+      across = _opponentRow(round, 2);
+    }
+    if (!round.ruleset.isJapanese) return across;
+
+    // Both children participate in layout. Revealing ura grows the header
+    // before the side hands and ponds are laid out beneath it.
+    return LayoutBuilder(builder: (context, constraints) {
+      final clearance = math.min(_deadWallClearance, constraints.maxWidth / 4);
+      return Stack(alignment: Alignment.topRight, children: [
+        SizedBox(
+            width: double.infinity,
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: clearance),
+              child: across,
+            )),
+        ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: clearance - 4),
+          child: FittedBox(fit: BoxFit.scaleDown, child: _deadWall(round)),
+        ),
+      ]);
+    });
   }
 
   /// Your portrait and placard, centred under your pond, with Hong Kong's
@@ -380,20 +375,47 @@ class TableView extends StatelessWidget {
       final mid = c.maxHeight / 2;
       final centreX = c.maxWidth / 2;
       const clear = _statusPillHeight / 2 + _statusPillGap;
-      // A turned side pond is the upright box on its side, _pondBoxH(s) =
-      // 20 + 176·s wide; keep it, at the closest inset, inside the band.
-      final fitScale = (centreX - _pondMargin - _minSidePondInset - 20) / 176;
-      final scale = math
-          .max(_minNarrowPondScale,
-              math.min(_pondScaleFor(c.maxHeight), fitScale))
-          .toDouble();
-      final sideW = _pondBoxH(scale);
-      final sideH = _pondBoxW(scale);
-      // As far out as the band allows, up to the full table's inset, and
-      // never in over the centre ponds' corners.
-      final inset = math.max(
-          math.max(_minSidePondInset, _pondBoxW(scale) / 2 + 2 * _pondMargin),
+      final upright = OpponentTileSetting.enabled.value;
+      final rows = round.seats.fold(
+          3,
+          (n, seat) =>
+              math.max(n, (seat.pond.length + _pondCols - 1) ~/ _pondCols));
+      final hasStick = round.seats.any((s) => s.riichi);
+      final hasTurnedTile = round.seats.any((s) => s.riichiPondIndex >= 0);
+      double turnRoom(double s) => hasTurnedTile ? 12 * s : 0;
+      double width(double s) => _pondCols * _pondTileW(s) + turnRoom(s) + 1;
+      double height(double s) => (hasStick ? 16 : 0) + rows * _pondTileH(s);
+      // Side ponds still grow away from the centre. Upright faces exchange
+      // width and height inside the rotated grid, including the riichi tile.
+      double sideWidth(double s) => upright
+          ? (hasStick ? 16 : 0) + rows * _pondTileW(s) + turnRoom(s)
+          : height(s);
+      double sideHeight(double s) =>
+          upright ? _pondCols * _pondTileH(s) + 1 : width(s);
+      // Every extent is linear in the scale. Fit both upright ponds, the
+      // side ponds, and the gap for the status pill before placing any tiles.
+      double fit(double room, double Function(double) extent) =>
+          (room - extent(0)) / (extent(1) - extent(0));
+      // Grow the previous four-row default by a quarter on the same table.
+      final target = 1.25 *
+          fit(mid - clear - _pondMargin, (s) => 16 + 4 * _pondTileH(s))
+              .clamp(1.0, 1.5);
+      final scale = [
+        target,
+        fit(mid - clear - _pondMargin, height),
+        fit(c.maxHeight - 2 * _pondMargin, sideHeight),
+        fit(centreX - _minSidePondInset - _pondMargin, sideWidth),
+        fit(centreX - 3 * _pondMargin, (s) => width(s) / 2 + sideWidth(s)),
+      ].reduce(math.min).clamp(0.01, _pondScale).toDouble();
+      final sideW = sideWidth(scale);
+      final sideH = sideHeight(scale);
+      final inset = math.max(width(scale) / 2 + 2 * _pondMargin,
           math.min(_sidePondInset, centreX - _pondMargin - sideW));
+      Widget pond(int seat, int turns) => _pond(round, seat,
+          quarterTurns: turns,
+          scale: scale,
+          width: turns.isOdd ? sideH : width(scale),
+          height: turns.isOdd ? sideW : height(scale));
       return Stack(
         clipBehavior: Clip.none,
         alignment: Alignment.topCenter,
@@ -402,25 +424,23 @@ class TableView extends StatelessWidget {
             left: 0,
             right: 0,
             bottom: mid + clear,
-            child:
-                Center(child: _pond(round, 2, quarterTurns: 2, scale: scale)),
+            child: Center(child: pond(2, 2)),
           ),
           Positioned(
             left: 0,
             right: 0,
             top: mid + clear,
-            child:
-                Center(child: _pond(round, 0, quarterTurns: 0, scale: scale)),
+            child: Center(child: pond(0, 0)),
           ),
           Positioned(
             left: centreX - inset - sideW,
             top: mid - sideH / 2,
-            child: _pond(round, 3, quarterTurns: 1, scale: scale),
+            child: pond(3, 1),
           ),
           Positioned(
             left: centreX + inset,
             top: mid - sideH / 2,
-            child: _pond(round, 1, quarterTurns: 3, scale: scale),
+            child: pond(1, 3),
           ),
           Positioned(
             left: 0,
@@ -572,18 +592,12 @@ class TableView extends StatelessWidget {
   }
 
   /// The revealed dora indicators (up to five, one per kan) and, once a riichi
-  /// hand has won, the ura-dora beneath them. Only flipped tiles are drawn, at
-  /// a small size, so the box stays out of the right seat's way; the dead
+  /// hand has won, the ura-dora beneath them. Only flipped tiles are drawn; the dead
   /// wall's face-down slots carry no information. Ura-dora stays hidden until
   /// a riichi hand wins the round (real ryuukyoku doesn't reveal it, and
   /// neither does a non-riichi win — the indicators don't count for it).
   Widget _deadWall(Round round) {
-    final result = round.result;
-    final revealUra = result != null &&
-        (result.kind == RoundEndKind.tsumo ||
-            result.kind == RoundEndKind.ron) &&
-        result.winners.any((w) => round.seats[w].riichi);
-    final tiles = round.wall.deadWallDisplay(revealUra: revealUra);
+    final tiles = round.wall.deadWallDisplay(revealUra: _revealsUra(round));
     // Dead-wall slots 4,6,8,10,12 are the dora indicators and 5,7,9,11,13 the
     // ura-dora; in the builder each revealed indicator can be tapped off again.
     final doraSlots = [
@@ -595,7 +609,8 @@ class TableView extends StatelessWidget {
         if (tiles[slot] != null) slot
     ];
     Widget tileAt(int slot) {
-      final face = TileFace(tile: tiles[slot], size: TileSize.small);
+      final face = TileFace(
+          tile: tiles[slot], size: TileSize.normal, scale: _indicatorScale);
       final e = edits;
       return Padding(
         padding: const EdgeInsets.all(0.5),
@@ -609,10 +624,9 @@ class TableView extends StatelessWidget {
       );
     }
 
-    // 30-high small tile + 0.5 padding on both sides, so each label lines up
-    // with its row.
+    // Match the indicator height including its padding.
     Widget rowLabel(String t) => SizedBox(
-          height: 31,
+          height: _indicatorRowHeight,
           child: Center(
             child: Text(t,
                 style: const TextStyle(color: Colors.white54, fontSize: 11)),
@@ -649,7 +663,10 @@ class TableView extends StatelessWidget {
                   const Padding(
                     padding: EdgeInsets.all(0.5),
                     child: TileFace(
-                        tile: null, faceDown: true, size: TileSize.small),
+                        tile: null,
+                        faceDown: true,
+                        size: TileSize.normal,
+                        scale: _indicatorScale),
                   ),
                 for (final slot in doraSlots) tileAt(slot),
               ]),
@@ -664,11 +681,14 @@ class TableView extends StatelessWidget {
     );
   }
 
-  /// One player's discard pond in a fixed-size box (six columns, four rows),
+  /// One player's discard pond in the shared six-column footprint,
   /// content anchored top-left so every tile keeps its slot as the pond fills.
   /// The newest tile pops in so you can see it land.
   Widget _pond(Round round, int seat,
-      {required int quarterTurns, required double scale}) {
+      {required int quarterTurns,
+      required double scale,
+      required double width,
+      required double height}) {
     final s = round.seats[seat];
     if (s.pond.isEmpty && !s.riichi) return const SizedBox.shrink();
     final last = s.pond.length - 1;
@@ -681,7 +701,9 @@ class TableView extends StatelessWidget {
         size: TileSize.normal,
         scale: scale,
         greyed: s.tsumogiriPond.contains(i),
-        rotationQuarterTurns: i == s.riichiPondIndex ? 1 : 0,
+        rotationQuarterTurns: ((i == s.riichiPondIndex ? 1 : 0) -
+                (OpponentTileSetting.enabled.value ? quarterTurns : 0)) %
+            4,
       );
       if (i != last) return face;
       // The call prompt only changes the highlight inside the arrival.
@@ -698,27 +720,18 @@ class TableView extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           for (var i = start; i < end; i++)
-            Padding(
-              padding: const EdgeInsets.all(0.5),
-              child: pondTile(i),
+            GestureDetector(
+              onTap:
+                  edits == null ? null : () => edits!.onRemovePondTile(seat, i),
+              child: Padding(
+                  padding: const EdgeInsets.all(0.5), child: pondTile(i)),
             ),
         ],
       ));
     }
-    if (edits case final e?) {
-      for (var row = 0; row < rows.length; row++) {
-        final base = row * _pondCols;
-        rows[row] = _RemovableRow(
-          row: rows[row],
-          count: (s.pond.length - base).clamp(0, _pondCols),
-          onTap: (i) => e.onRemovePondTile(seat, base + i),
-          tileWidth: _pondTileW(scale),
-        );
-      }
-    }
     final boxed = SizedBox(
-      width: _pondBoxW(scale),
-      height: _pondBoxH(scale),
+      width: width,
+      height: height,
       child: Align(
         alignment: Alignment.topLeft,
         child: Column(
@@ -839,6 +852,9 @@ class TableView extends StatelessWidget {
   Widget _meldGroup(SeatState s,
       {WrapAlignment alignment = WrapAlignment.start}) {
     final group = Wrap(
+      direction: OpponentTileSetting.enabled.value && s.seat.isOdd
+          ? Axis.vertical
+          : Axis.horizontal,
       alignment: alignment,
       spacing: 4,
       runSpacing: 2,
@@ -893,69 +909,63 @@ class TableView extends StatelessWidget {
     final chinese = round.ruleset.isChineseStyle;
     // Each side scales down rather than overflowing into the middle: four
     // melds and a full flower tray have no bounded width to wrap within.
-    // Riichi's dead wall holds the top-right corner, so both outer edges
-    // keep that far in — both, so the middle stays the middle.
-    return Padding(
-      padding:
-          EdgeInsets.symmetric(horizontal: chinese ? 0 : _deadWallClearance),
-      child: LayoutBuilder(builder: (context, c) {
-        final maxWidth = c.maxWidth;
-        return Row(
-          children: [
-            Expanded(
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: FittedBox(
-                  key: const Key('acrossLeft'),
-                  fit: BoxFit.scaleDown,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (s.melds.isNotEmpty) _meldGroup(s),
-                      if (s.melds.isNotEmpty && chinese)
-                        const SizedBox(width: 10),
-                      if (chinese) _seatFlowers(round, seat),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 10),
-            // Scales down too, if a long name ever leaves the sides no room.
-            ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: maxWidth - 20),
+    return LayoutBuilder(builder: (context, c) {
+      final maxWidth = c.maxWidth;
+      return Row(
+        children: [
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerRight,
               child: FittedBox(
-                key: const Key('acrossSeat'),
+                key: const Key('acrossLeft'),
                 fit: BoxFit.scaleDown,
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    _portrait(seat, size: 49, tooltip: game.seatLabel(seat)),
-                    const SizedBox(width: 6),
-                    _placard(round, seat),
+                    if (s.melds.isNotEmpty) _meldGroup(s),
+                    if (s.melds.isNotEmpty && chinese)
+                      const SizedBox(width: 10),
+                    if (chinese) _seatFlowers(round, seat),
                   ],
                 ),
               ),
             ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: FittedBox(
-                  key: const Key('acrossHand'),
-                  fit: BoxFit.scaleDown,
-                  child: _OpponentHand(
-                      game: game,
-                      seat: seat,
-                      vertical: false,
-                      towards: AxisDirection.up),
-                ),
+          ),
+          const SizedBox(width: 10),
+          // Scales down too, if a long name ever leaves the sides no room.
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: maxWidth - 20),
+            child: FittedBox(
+              key: const Key('acrossSeat'),
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _portrait(seat, size: 49, tooltip: game.seatLabel(seat)),
+                  const SizedBox(width: 6),
+                  _placard(round, seat),
+                ],
               ),
             ),
-          ],
-        );
-      }),
-    );
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: FittedBox(
+                key: const Key('acrossHand'),
+                fit: BoxFit.scaleDown,
+                child: _OpponentHand(
+                    game: game,
+                    seat: seat,
+                    vertical: false,
+                    towards: AxisDirection.up),
+              ),
+            ),
+          ),
+        ],
+      );
+    });
   }
 
   /// A side seat: placard on the outer edge, concealed hand (turned 90° to the
@@ -1012,7 +1022,8 @@ class TableView extends StatelessWidget {
         child: FittedBox(
           fit: BoxFit.scaleDown,
           child: RotatedBox(
-            quarterTurns: isLeft ? 1 : 3,
+            quarterTurns:
+                OpponentTileSetting.enabled.value ? 0 : (isLeft ? 1 : 3),
             child: _meldGroup(s),
           ),
         ),
@@ -1590,47 +1601,6 @@ class _OpponentHandState extends State<_OpponentHand> {
         alignment: widget.vertical ? Alignment.topCenter : Alignment.centerLeft,
         child: content,
       ),
-    );
-  }
-}
-
-/// Overlays tap targets on one already-laid-out pond row so the scenario
-/// builder can pull a discard back off the table. Sized from the row's own
-/// fixed tile pitch, so the hit boxes line up with what is drawn.
-class _RemovableRow extends StatelessWidget {
-  const _RemovableRow({
-    required this.row,
-    required this.count,
-    required this.onTap,
-    required this.tileWidth,
-  });
-
-  final Widget row;
-  final int count;
-  final void Function(int indexInRow) onTap;
-  final double tileWidth;
-
-  @override
-  Widget build(BuildContext context) {
-    return Stack(
-      children: [
-        row,
-        Positioned.fill(
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (var i = 0; i < count; i++)
-                SizedBox(
-                  width: tileWidth,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => onTap(i),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ],
     );
   }
 }

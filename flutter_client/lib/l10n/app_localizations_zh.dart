@@ -293,6 +293,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get off => '关';
 
   @override
+  String get alsoOnAppStore => '也可在 App Store 下载';
+
+  @override
+  String get faceOpponentTiles => '让对手的牌面朝我';
+
+  @override
   String get soundCaption => '声音';
 
   @override
@@ -3719,6 +3725,12 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get off => '關';
+
+  @override
+  String get alsoOnAppStore => '也可在 App Store 下載';
+
+  @override
+  String get faceOpponentTiles => '讓對手的牌面朝我';
 
   @override
   String get soundCaption => '聲音';

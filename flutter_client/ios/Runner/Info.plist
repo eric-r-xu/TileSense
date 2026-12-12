@@ -12,6 +12,9 @@
 		<string>ja</string>
 		<string>zh-Hans</string>
 		<string>zh-Hant</string>
+		<string>hi</string>
+		<string>es</string>
+		<string>pt</string>
 	</array>
 	<key>CFBundleDisplayName</key>
 	<string>TileSense</string>

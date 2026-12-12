@@ -302,6 +302,12 @@ class AppLocalizationsHi extends AppLocalizations {
   String get off => 'बंद';
 
   @override
+  String get alsoOnAppStore => 'App Store पर भी उपलब्ध';
+
+  @override
+  String get faceOpponentTiles => 'विरोधियों की टाइलें मेरी ओर घुमाएँ';
+
+  @override
   String get soundCaption => 'ध्वनि';
 
   @override

@@ -11,7 +11,7 @@ import 'package:tilesense/l10n/l10n.dart';
 import 'package:tilesense/l10n/mahjong_terms.dart';
 
 /// The language setting, the ARB files, and the mahjong vocabulary: every
-/// name `mahjong_core` can put on screen has all four languages.
+/// name `mahjong_core` can put on screen has every language.
 void main() {
   final en = lookupAppLocalizations(AppLanguage.english.locale);
   final others = [
@@ -33,6 +33,10 @@ void main() {
       expect(of(const [Locale('zh', 'SG')]), AppLanguage.simplifiedChinese);
       expect(of(const [Locale('zh')]), AppLanguage.simplifiedChinese);
       expect(of(const [Locale('hi', 'IN')]), AppLanguage.hindi);
+      expect(of(const [Locale('es', 'MX')]), AppLanguage.spanish);
+      expect(of(const [Locale('es')]), AppLanguage.spanish);
+      expect(of(const [Locale('pt', 'BR')]), AppLanguage.portuguese);
+      expect(of(const [Locale('pt', 'PT')]), AppLanguage.portuguese);
       expect(of(const [Locale('en', 'GB')]), AppLanguage.english);
     });
 
@@ -69,7 +73,7 @@ void main() {
     Set<String> holes(String s) =>
         {for (final m in RegExp(r'\{(\w+)\}').allMatches(s)) m[1]!};
     final template = arb('en');
-    for (final locale in ['ja', 'zh', 'zh_Hant', 'hi']) {
+    for (final locale in ['ja', 'zh', 'zh_Hant', 'hi', 'es', 'pt']) {
       final other = arb(locale);
       expect(keys(other), keys(template), reason: locale);
       for (final k in keys(template)) {
@@ -95,6 +99,16 @@ void main() {
           const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
           ['5萬', '5筒', '5條'],
           ['345萬', '345筒', '345條']
+        ),
+        (
+          const Locale('es'),
+          ['5 Caracteres', '5 Círculos', '5 Bambú'],
+          ['345 Caracteres', '345 Círculos', '345 Bambú']
+        ),
+        (
+          const Locale('pt'),
+          ['5 Caracteres', '5 Círculos', '5 Bambus'],
+          ['345 Caracteres', '345 Círculos', '345 Bambus']
         ),
       ]) {
         final l10n = lookupAppLocalizations(locale);
@@ -131,10 +145,11 @@ void main() {
             CallType.kan,
             CallType.ron
           ]) {
-            expect(l.callLabel(t, r), isNot(en.callLabel(t, r)),
+            expect(_translated(l, en.callLabel(t, r), l.callLabel(t, r)), isTrue,
                 reason: '${l.localeName} $t $r');
           }
-          expect(l.tsumoLabel(r), isNot(en.tsumoLabel(r)));
+          expect(_translated(l, en.tsumoLabel(r), l.tsumoLabel(r)), isTrue,
+              reason: '${l.localeName} tsumo $r');
         }
       }
       // Within Chinese, Hong Kong and Taiwanese keep their own words.
@@ -170,7 +185,7 @@ void main() {
         for (final name in names) {
           expect(en.scoringName(name, ruleset), name);
           for (final l in others) {
-            expect(l.scoringName(name, ruleset), isNot(name),
+            expect(_translated(l, name, l.scoringName(name, ruleset)), isTrue,
                 reason: '${l.localeName}: "$name" (${ruleset.name})');
           }
         }
@@ -202,7 +217,8 @@ void main() {
       for (final label in labels) {
         expect(en.resultLabel(label, Ruleset.riichi), label);
         for (final l in others) {
-          expect(l.resultLabel(label, Ruleset.riichi), isNot(label),
+          expect(_translated(l, label, l.resultLabel(label, Ruleset.riichi)),
+              isTrue,
               reason: '${l.localeName}: $label');
         }
       }
@@ -218,7 +234,8 @@ void main() {
       ]) {
         expect(en.limitName(limit), limit);
         for (final l in others) {
-          expect(l.limitName(limit), isNot(limit), reason: limit);
+          expect(_translated(l, limit, l.limitName(limit)), isTrue,
+              reason: '${l.localeName}: $limit');
         }
       }
     });
@@ -231,6 +248,30 @@ void main() {
     });
   });
 }
+
+/// Spanish and Portuguese write the Japanese and Chinese terms players already
+/// use (yaku, calls, limits) in Latin letters, exactly as English does, so
+/// only these may match English there; every other name must be translated.
+/// The CJK and Devanagari languages must differ from English everywhere.
+const _loanwords = {
+  'Riichi', 'Ippatsu', 'Menzen Tsumo', 'Haitei Raoyue', 'Houtei Raoyui',
+  'Rinshan Kaihou', 'Chankan', 'Kita', 'Tanyao', 'Shousangen', 'Pinfu',
+  'Iipeiko', 'Ryanpeikou', 'Chiitoitsu', 'Toitoi', 'Sanankou', 'Sankantsu',
+  'Sanshoku Doujun', 'Sanshoku Doukou', 'Ittsu', 'Honroutou', 'Honitsu',
+  'Chinitsu', 'Chanta', 'Junchan', 'Dora', 'Ura Dora', 'Aka Dora',
+  'Kokushi Musou', 'Suuankou', 'Daisangen', 'Daisuushii', 'Shousuushii',
+  'Tsuuiisou', 'Chinroutou', 'Ryuuiisou', 'Chuuren Poutou', 'Nagashi Mangan',
+  'Ron', 'Tsumo', 'Mangan', 'Haneman', 'Baiman', 'Sanbaiman',
+  'Kazoe Yakuman', 'Yakuman',
+  // Call words: chi/pon/kan/ron/tsumo, and the Cantonese and Hokkien chow,
+  // pung, kong and hu.
+  'Chi', 'Pon', 'Kan', 'Chow', 'Pung', 'Kong', 'Hu',
+};
+
+bool _translated(AppLocalizations l, String english, String shown) =>
+    shown != english ||
+    ((l.localeName == 'es' || l.localeName == 'pt') &&
+        _loanwords.contains(english));
 
 const _resultTitles = {
   'Kyuushu Kyuuhai — nine terminals/honors',

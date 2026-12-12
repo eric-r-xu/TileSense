@@ -85,6 +85,8 @@
   "autoPlayOffTooltip": "自動打牌已關閉——你自己打牌。\n點按讓 TileSensor 按指南替你打。",
   "on": "開",
   "off": "關",
+  "alsoOnAppStore": "也可在 App Store 下載",
+  "faceOpponentTiles": "讓對手的牌面朝我",
   "soundCaption": "聲音",
   "soundOnTooltip": "聲音已開——點按靜音",
   "soundOffTooltip": "聲音已關——點按取消靜音",

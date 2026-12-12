@@ -274,14 +274,7 @@ class TileFace extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            // The base face, then each accent cut-out, every one wrapped in the
-            // *same* Center + Padding so it lays out identically — the artwork
-            // rect is byte-for-byte what a single un-accented image would get,
-            // so recolouring never shifts or resizes a tile.
-            //
-            // The margin keeps the artwork off the tile's own border;
-            // BoxFit.contain fills the rest, matching the ~85-90%-of-the-face
-            // sizing the old oversized-glyph text had.
+            // Every colour layer shares the same artwork rectangle.
             for (final (name, color, fallback) in _artworkLayers(t, dims))
               Center(
                 child: Padding(
@@ -305,24 +298,7 @@ class TileFace extends StatelessWidget {
               Positioned(
                 top: dims.$2 * 0.03,
                 right: dims.$1 * 0.08,
-                child: Text(
-                  t.redIndex,
-                  textScaler: TextScaler.noScaling,
-                  style: TextStyle(
-                    fontSize: _indexSize(context, dims.$2),
-                    height: 1.0,
-                    fontWeight: FontWeight.w800,
-                    color: const Color(0xffd90000),
-                    // A cream edge keeps the index legible where it crosses
-                    // the artwork.
-                    shadows: const [
-                      Shadow(color: Color(0xfff4f1e6), offset: Offset(1, 0)),
-                      Shadow(color: Color(0xfff4f1e6), offset: Offset(-1, 0)),
-                      Shadow(color: Color(0xfff4f1e6), offset: Offset(0, 1)),
-                      Shadow(color: Color(0xfff4f1e6), offset: Offset(0, -1)),
-                    ],
-                  ),
-                ),
+                child: _OutlinedIndex(t.redIndex, _indexSize(context, dims.$2)),
               ),
           ],
         ),
@@ -389,6 +365,40 @@ class TileFace extends StatelessWidget {
       TileSize.large => (46, 64, 44),
     };
     return (w * scale, h * scale, f * scale);
+  }
+}
+
+class _OutlinedIndex extends StatelessWidget {
+  const _OutlinedIndex(this.label, this.fontSize);
+
+  final String label;
+  final double fontSize;
+
+  @override
+  Widget build(BuildContext context) {
+    final style =
+        TextStyle(fontSize: fontSize, height: 1, fontWeight: FontWeight.w800);
+    return Stack(
+      children: [
+        ExcludeSemantics(
+          child: RichText(
+            textScaler: TextScaler.noScaling,
+            text: TextSpan(
+                text: label,
+                style: DefaultTextStyle.of(context).style.merge(style).copyWith(
+                      foreground: Paint()
+                        ..style = PaintingStyle.stroke
+                        ..strokeJoin = StrokeJoin.round
+                        ..strokeWidth = (fontSize * 0.24).clamp(2.5, 5.0)
+                        ..color = const Color(0xfffffaea),
+                    )),
+          ),
+        ),
+        Text(label,
+            textScaler: TextScaler.noScaling,
+            style: style.copyWith(color: const Color(0xffd90000))),
+      ],
+    );
   }
 }
 

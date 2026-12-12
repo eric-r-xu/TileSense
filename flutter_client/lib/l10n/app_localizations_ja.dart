@@ -297,6 +297,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get off => 'オフ';
 
   @override
+  String get alsoOnAppStore => 'App Storeでも配信中';
+
+  @override
+  String get faceOpponentTiles => '相手の牌を自分の向きで表示';
+
+  @override
   String get soundCaption => 'サウンド';
 
   @override
