@@ -301,6 +301,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get off => 'Off';
 
   @override
+  String get alsoOnAppStore => 'Also available on the App Store';
+
+  @override
+  String get faceOpponentTiles => 'Face opponent tiles toward me';
+
+  @override
   String get soundCaption => 'SOUND';
 
   @override

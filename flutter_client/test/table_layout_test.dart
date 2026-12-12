@@ -7,6 +7,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mahjong_core/meld.dart';
+import 'package:mahjong_core/round.dart';
 import 'package:mahjong_core/tile.dart';
 import 'package:tilesense/game/game_controller.dart';
 import 'package:tilesense/game/guide_host.dart';
@@ -15,6 +16,7 @@ import 'package:tilesense/logic/efficiency_engine.dart';
 import 'package:tilesense/main.dart';
 import 'package:tilesense/ui/efficiency_overlay.dart';
 import 'package:tilesense/ui/meld_row.dart';
+import 'package:tilesense/ui/opponent_tile_setting.dart';
 import 'package:tilesense/ui/table_view.dart';
 import 'package:tilesense/ui/tile_face.dart';
 
@@ -54,15 +56,6 @@ void main() {
     await loader.load();
   });
 
-  /// Every tile on the table, as (rect, TileFace).
-  List<(Rect, TileFace)> tableTiles(WidgetTester tester) => [
-        for (final e in find
-            .descendant(
-                of: find.byType(TableView), matching: find.byType(TileFace))
-            .evaluate())
-          (tester.getRect(find.byWidget(e.widget)), e.widget as TileFace),
-      ];
-
   Future<void> startGame(WidgetTester tester,
       {String? ruleset,
       Size size = kDesignSize,
@@ -73,7 +66,8 @@ void main() {
     await tester.pumpWidget(const TileSenseApp());
     await tester.pump(const Duration(milliseconds: 100));
     if (ruleset != null) {
-      await tapInPopup(tester, 'rulesTile', find.byKey(Key('ruleset_$ruleset')));
+      await tapInPopup(
+          tester, 'rulesTile', find.byKey(Key('ruleset_$ruleset')));
       await tester.pump(const Duration(milliseconds: 100));
     }
     await tester.tap(find.text('Single Player'));
@@ -125,12 +119,118 @@ void main() {
     }
     arrange?.call(host);
     // Pause notifies listeners, which is what rebuilds the table.
-    await tester.tap(find.byTooltip('Pause'));
+    (host as GameController).togglePause();
     await tester.pump(const Duration(milliseconds: 100));
     // Let each pond's newest tile finish flying in, so it is measured where
     // it lands rather than on its way.
     await tester.pump(const Duration(milliseconds: 600));
   }
+
+  for (final ruleset in ['riichi', 'sanma']) {
+    testWidgets('$ruleset enlarged dora and ura fit a landscape phone',
+        (tester) async {
+      await startGame(
+        tester,
+        size: const Size(844, 390),
+        ruleset: ruleset,
+        arrange: (host) {
+          final round = host.round;
+          for (var i = 0; i < 4; i++) {
+            round.wall.drawDeadWall();
+          }
+          round.seats[0].riichi = true;
+          round.result = RoundResult(
+              kind: RoundEndKind.ron,
+              winners: [0],
+              pointDeltas: const {},
+              label: 'Ron');
+        },
+      );
+      final tray = find.byKey(const Key('deadWall'));
+      final faces = find.descendant(of: tray, matching: find.byType(TileFace));
+      expect(faces, findsNWidgets(10));
+      final bounds = tester.getRect(tray);
+      final table = tester.getRect(find.byType(TableView));
+      expect(table.contains(bounds.center), isTrue);
+      expect(bounds.right, lessThanOrEqualTo(table.right));
+      for (final face in faces.evaluate()) {
+        final rect = tester.getRect(find.byWidget(face.widget));
+        expect(rect.width, greaterThan(18),
+            reason: 'previous mobile width was about 10.5');
+        expect(bounds.contains(rect.center), isTrue);
+      }
+      for (final key in [
+        for (final seat in [0, 1, 2, 3]) ValueKey('pond-$seat'),
+        for (final seat in [1, 3]) ValueKey('sideSeat-$seat'),
+        if (ruleset == 'riichi') const Key('acrossHand')
+      ]) {
+        expect(bounds.overlaps(tester.getRect(find.byKey(key))), isFalse,
+            reason: 'dead wall overlaps $key');
+      }
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+    });
+  }
+
+  testWidgets('pond tile size on a landscape phone', (tester) async {
+    await startGame(tester, size: const Size(844, 390));
+    final tile = find
+        .descendant(
+            of: find.byKey(const ValueKey('pond-0')),
+            matching: find.byType(TileFace))
+        .first;
+    final box = tester.renderObject<RenderBox>(tile);
+    final width = (box.localToGlobal(Offset(box.size.width, 0)) -
+            box.localToGlobal(Offset.zero))
+        .distance;
+    // The previous three-row pond measured 16.36 logical pixels here.
+    expect(width, closeTo(16.3591 * 1.25, 0.02));
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
+
+  testWidgets(
+      'orientation toggle turns opponent faces and preserves call markers',
+      (tester) async {
+    addTearDown(() => OpponentTileSetting.enabled.value = false);
+    await startGame(tester, full: true);
+    final toggle = find.byTooltip('Face opponent tiles toward me');
+    await tester.tap(toggle);
+    await tester.pump();
+    double screenAngle(Finder tile) {
+      final box = tester.renderObject<RenderBox>(
+          find.descendant(of: tile, matching: find.byType(Image)).first);
+      final edge = box.localToGlobal(const Offset(1, 0)) -
+          box.localToGlobal(Offset.zero);
+      return edge.direction;
+    }
+
+    for (final seat in [0, 1, 2, 3]) {
+      final pond = find.descendant(
+          of: find.byKey(ValueKey('pond-$seat')),
+          matching: find.byType(TileFace));
+      expect(screenAngle(pond.first), closeTo(0, 0.001));
+      expect(screenAngle(pond.at(6)), closeTo(math.pi / 2, 0.001));
+    }
+    for (final meld in find.byType(MeldRow).evaluate()) {
+      final faces = find.descendant(
+          of: find.byWidget(meld.widget), matching: find.byType(TileFace));
+      for (final face in faces.evaluate()) {
+        final called = (face.widget as TileFace).rotationQuarterTurns == 1;
+        expect(screenAngle(find.byWidget(face.widget)),
+            closeTo(called ? math.pi / 2 : 0, 0.001));
+      }
+    }
+    await tester.tap(toggle);
+    await tester.pump();
+    final left = find.descendant(
+        of: find.byKey(const ValueKey('pond-3')),
+        matching: find.byType(TileFace));
+    expect(screenAngle(left.first), closeTo(math.pi / 2, 0.001));
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
 
   for (final (ruleset, tail) in [
     ('riichi', 'Riichi 0'),
@@ -245,10 +345,6 @@ void main() {
           ])
             key: at(Key(key)),
         };
-        // A side seat's column runs the full height of the band, empty at
-        // the top where the dead wall sits; its own tiles are centred well
-        // clear of it.
-        const exempt = {('side seat 1', 'dead wall')};
         void noneTouch(Map<String, Rect> group, Rect within, String where,
             {Set<String>? only}) {
           final names = group.keys.toList();
@@ -263,7 +359,6 @@ void main() {
                 isTrue,
                 reason: '$a $r stays within the $where');
             for (final b in names.skip(i + 1)) {
-              if (exempt.contains((a, b)) || exempt.contains((b, a))) continue;
               if (only != null && !only.contains(a) && !only.contains(b)) {
                 continue;
               }
@@ -427,8 +522,9 @@ void main() {
           final m = (e.widget as MeldRow).meld;
           final seat = (m.tiles.first.id - 600) ~/ 40;
           if (!calls.containsKey(seat)) continue;
-          sizes.putIfAbsent(seat, () => {}).add(
-              double.parse(painted(e).toStringAsFixed(1)));
+          sizes
+              .putIfAbsent(seat, () => {})
+              .add(double.parse(painted(e).toStringAsFixed(1)));
         }
         expect(sizes.keys, unorderedEquals(calls.keys));
         final all = sizes.values.expand((v) => v).toList();
@@ -497,26 +593,18 @@ void main() {
       'all four ponds render the same size, and the top and bottom ones '
       'meet across the middle', (tester) async {
     await startGame(tester);
-    final table = tester.getRect(find.byType(TableView));
-    final midX = table.center.dx;
-
-    // Pond tiles are the table's `normal` faces; the top and bottom ponds sit
-    // on the centre column, the side ponds well off it.
-    final pond = [
-      for (final t in tableTiles(tester))
-        if (t.$2.size == TileSize.normal &&
-            t.$1.top > table.top + 60 && // below the dead wall row
-            t.$1.bottom < table.bottom)
-          t,
-    ];
-    final centre = [
-      for (final t in pond)
-        if ((t.$1.center.dx - midX).abs() < 160) t
-    ];
-    final side = [
-      for (final t in pond)
-        if ((t.$1.center.dx - midX).abs() > 200) t
-    ];
+    List<(Rect, TileFace)> tilesIn(List<int> seats) => [
+          for (final seat in seats)
+            for (final e in find
+                .descendant(
+                  of: find.byKey(ValueKey('pond-$seat')),
+                  matching: find.byType(TileFace),
+                )
+                .evaluate())
+              (tester.getRect(find.byWidget(e.widget)), e.widget as TileFace),
+        ];
+    final centre = tilesIn([0, 2]);
+    final side = tilesIn([1, 3]);
     expect(centre, hasLength(36), reason: 'three rows each, top and bottom');
     expect(side, hasLength(36));
 
@@ -618,8 +706,8 @@ void main() {
             tester.renderObject<RenderParagraph>(find.text(heading).first);
         for (final word in heading.split(' ')) {
           final painter = TextPainter(
-            text: TextSpan(
-                text: word, style: (paragraph.text as TextSpan).style),
+            text:
+                TextSpan(text: word, style: (paragraph.text as TextSpan).style),
             textDirection: TextDirection.ltr,
             textScaler: paragraph.textScaler,
           )..layout();

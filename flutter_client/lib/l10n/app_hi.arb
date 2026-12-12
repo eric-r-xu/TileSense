@@ -85,6 +85,8 @@
   "autoPlayOffTooltip": "ऑटो-प्ले बंद है — आप अपनी सीट खेलते हैं।\nTileSensor को गाइड के अनुसार खेलने देने के लिए टैप करें।",
   "on": "चालू",
   "off": "बंद",
+  "alsoOnAppStore": "App Store पर भी उपलब्ध",
+  "faceOpponentTiles": "विरोधियों की टाइलें मेरी ओर घुमाएँ",
   "soundCaption": "ध्वनि",
   "soundOnTooltip": "ध्वनि चालू — म्यूट करने के लिए टैप करें",
   "soundOffTooltip": "ध्वनि बंद — अनम्यूट करने के लिए टैप करें",

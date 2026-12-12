@@ -18,6 +18,7 @@ import '../l10n/l10n.dart';
 import '../main.dart' show brainColor;
 import 'glossary.dart';
 import 'language_button.dart';
+import 'opponent_tile_setting.dart';
 import 'rules_reader.dart';
 import 'theme.dart';
 
@@ -158,6 +159,7 @@ Future<void> showPhoneMenu(
                               onTap: closeThen(onToggleLength),
                             ),
                           ],
+                          [const OpponentTileToggle(showLabel: true)],
                         ]),
                       ),
                       const SizedBox(width: 16),

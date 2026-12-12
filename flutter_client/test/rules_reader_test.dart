@@ -68,7 +68,12 @@ void main() {
         };
         expect(keys.containsAll(RulesText.of(l10n).notes(r).keys), isTrue,
             reason: reason);
-        if (language != AppLanguage.english) {
+        // Spanish and Portuguese are written in Latin letters like the English
+        // keys, so this check can't tell a fallback from a translation there;
+        // l10n_test.dart checks their pattern names against English instead.
+        if (language != AppLanguage.english &&
+            language != AppLanguage.spanish &&
+            language != AppLanguage.portuguese) {
           // Names come translated: nothing falls back to the English key.
           for (final e in sections.expand((s) => s.entries)) {
             expect(e.name, isNot(matches(RegExp('[A-Za-z]{3}'))),

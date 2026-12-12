@@ -28,6 +28,8 @@ void main() {
     AppLanguage.simplifiedChinese,
     AppLanguage.traditionalChinese,
     AppLanguage.hindi,
+    AppLanguage.spanish,
+    AppLanguage.portuguese,
   ]) {
     group(language.nativeName, () {
       setUp(() => AppLanguageController.instance.select(language));
@@ -107,8 +109,12 @@ void main() {
         await pumpLocalized(tester, Scaffold(body: ScoringView(game: game)));
         await tester.pump(const Duration(seconds: 3));
         expect(tester.takeException(), isNull);
-        expect(find.textContaining('Tsumo'), findsNothing,
-            reason: 'the result title is translated');
+        // Spanish and Portuguese keep the Japanese word, as English does.
+        if (language != AppLanguage.spanish &&
+            language != AppLanguage.portuguese) {
+          expect(find.textContaining('Tsumo'), findsNothing,
+              reason: 'the result title is translated');
+        }
       });
     });
   }

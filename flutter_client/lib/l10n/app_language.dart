@@ -17,7 +17,9 @@ enum AppLanguage {
   simplifiedChinese(Locale('zh'), '简体中文'),
   traditionalChinese(
       Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'), '繁體中文'),
-  hindi(Locale('hi'), 'हिन्दी');
+  hindi(Locale('hi'), 'हिन्दी'),
+  spanish(Locale('es'), 'Español'),
+  portuguese(Locale('pt'), 'Português');
 
   const AppLanguage(this.locale, this.nativeName);
 
@@ -27,7 +29,7 @@ enum AppLanguage {
   final String nativeName;
 
   /// The first of the browser's preferred [locales] we have, or English:
-  /// `ja` is Japanese, `hi` Hindi; Chinese is Traditional when its script says Hant or
+  /// `ja` is Japanese, `hi` Hindi, `es` Spanish and `pt` Portuguese; Chinese is Traditional when its script says Hant or
   /// its region is Taiwan, Hong Kong or Macau, and Simplified otherwise.
   static AppLanguage fromLocales(List<Locale> locales) {
     for (final l in locales) {
@@ -38,6 +40,10 @@ enum AppLanguage {
           return japanese;
         case 'hi':
           return hindi;
+        case 'es':
+          return spanish;
+        case 'pt':
+          return portuguese;
         case 'zh':
           final traditional = l.scriptCode == 'Hant' ||
               const {'TW', 'HK', 'MO'}.contains(l.countryCode);

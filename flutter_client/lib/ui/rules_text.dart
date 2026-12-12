@@ -9,8 +9,10 @@ import 'package:mahjong_core/ruleset.dart';
 import '../l10n/app_localizations.dart';
 import 'rules_content.dart';
 import 'rules_text_en.dart';
+import 'rules_text_es.dart';
 import 'rules_text_hi.dart';
 import 'rules_text_ja.dart';
+import 'rules_text_pt.dart';
 import 'rules_text_zh.dart';
 import 'rules_text_zh_hant.dart';
 
@@ -22,6 +24,8 @@ abstract class RulesText {
         'zh' => const ZhRulesText(),
         'zh_Hant' => const ZhHantRulesText(),
         'hi' => const HiRulesText(),
+        'es' => const EsRulesText(),
+        'pt' => const PtRulesText(),
         _ => const EnRulesText(),
       };
 

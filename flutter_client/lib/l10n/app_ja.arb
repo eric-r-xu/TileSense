@@ -85,6 +85,8 @@
   "autoPlayOffTooltip": "オート：オフ — あなたが打ちます。\nタップで TileSensor にガイドどおり打たせます。",
   "on": "オン",
   "off": "オフ",
+  "alsoOnAppStore": "App Storeでも配信中",
+  "faceOpponentTiles": "相手の牌を自分の向きで表示",
   "soundCaption": "サウンド",
   "soundOnTooltip": "サウンド：オン — タップでミュート",
   "soundOffTooltip": "サウンド：オフ — タップでミュート解除",
