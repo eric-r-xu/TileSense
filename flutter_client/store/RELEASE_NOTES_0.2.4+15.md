@@ -1,7 +1,7 @@
-# TileSense 0.2.3 (build 14) — release notes
+# TileSense 0.2.4 (build 15) — release notes
 
-Version and build come from `../pubspec.yaml` (`0.2.3+14`). Check each store's
-upload history before submitting: build 14 must not have been used already.
+Version and build come from `../pubspec.yaml` (`0.2.4+15`). Check each store's
+upload history before submitting: build 15 must not have been used already.
 
 Google Play's "What's new" is limited to 500 characters per language; the App
 Store's to 4,000. The character counts below are for the Play text.
