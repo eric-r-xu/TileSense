@@ -30,6 +30,7 @@ void main() {
       bool call = true,
       bool gameOver = false,
       VoidCallback? onGameEnd,
+      Size size = kDesignSize,
       Duration continueLock = Duration.zero}) async {
     Sfx.i.enabled = false;
     final game = _ScoreGame();
@@ -42,7 +43,7 @@ void main() {
         label: 'Round result',
       );
     game.phase = gameOver ? GamePhase.gameEnd : GamePhase.roundEnd;
-    await tester.binding.setSurfaceSize(kDesignSize);
+    await tester.binding.setSurfaceSize(size);
     try {
       if (call) {
         CallCallout.i.show(0, 'RON');
@@ -201,6 +202,56 @@ void main() {
       expect(exits, 1);
     });
   });
+
+  for (final online in [true, false]) {
+    final label = online ? 'Leave room' : 'New Game';
+
+    testWidgets('$label stays in place during the winner reveal',
+        (tester) async {
+      var exits = 0;
+      await withScores(tester,
+          winners: [1],
+          call: false,
+          gameOver: true,
+          onGameEnd: online ? () => exits++ : null, (game) async {
+        await tester.pump(kWinScorePause);
+        final button = find.text(label);
+        final center = tester.getCenter(button);
+
+        await tester.pump(kMatchWinnerReveal);
+        await tester.pump(const Duration(milliseconds: 280));
+
+        expect(tester.getCenter(button), center);
+        await tester.tapAt(center);
+        expect(exits, online ? 1 : 0);
+        expect(game.phase, online ? GamePhase.gameEnd : GamePhase.playing);
+      });
+    });
+
+    testWidgets('$label is tappable while the results scroll', (tester) async {
+      var exits = 0;
+      await withScores(tester,
+          winners: [1],
+          call: false,
+          gameOver: true,
+          size: const Size(568, 320),
+          onGameEnd: online ? () => exits++ : null, (game) async {
+        await tester.pump(kWinScorePause);
+        final button = find.text(label);
+        final results = find.byType(Scrollable);
+        final position = tester.state<ScrollableState>(results).position;
+
+        await tester.fling(results, const Offset(0, -60), 400);
+        await tester.pump(const Duration(milliseconds: 16));
+
+        expect(position.isScrollingNotifier.value, isTrue);
+        expect(button.hitTestable(), findsOneWidget);
+        await tester.tap(button);
+        expect(exits, online ? 1 : 0);
+        expect(game.phase, online ? GamePhase.gameEnd : GamePhase.playing);
+      });
+    });
+  }
 
   testWidgets(
       'online Pause holds the score and Continue immediately marks ready',
