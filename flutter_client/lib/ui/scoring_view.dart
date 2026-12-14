@@ -87,6 +87,7 @@ class _ScoringViewState extends State<ScoringView> {
 
   /// Continue and Pause match, and each clears a phone thumb.
   static const Size _buttonSize = Size(150, 52);
+  static const double _panelInset = 20;
 
   int _page = 0;
   bool _autoEnabled = true;
@@ -255,6 +256,7 @@ class _ScoringViewState extends State<ScoringView> {
     }
 
     final hasMore = _hasMoreWinners;
+    final pinPrimaryButton = gameOver && !hasMore;
     // Legacy servers lock Continue. Next winner always turns a local page.
     final locked = !gameOver && !hasMore && _lockLeft > 0;
     final l10n = context.l10n;
@@ -273,6 +275,13 @@ class _ScoringViewState extends State<ScoringView> {
       label = widget.continueLabel ?? l10n.scoreContinue;
     }
     final title = l10n.resultLabel(r.label, round.ruleset);
+    final panelOpacity = _dimmed ? 0.25 : 1.0;
+    final primaryButton = ElevatedButton(
+      key: const Key('scoreContinue'),
+      style: AppButtons.primary(minimumSize: _buttonSize),
+      onPressed: locked || (ready && !hasMore) ? null : _advance,
+      child: Text(label, style: const TextStyle(fontSize: 18)),
+    );
 
     return Stack(
       fit: StackFit.expand,
@@ -284,14 +293,18 @@ class _ScoringViewState extends State<ScoringView> {
             color: _dimmed ? Colors.transparent : const Color(0xcc021617),
           ),
         ),
-        Center(
+        Container(
+          alignment: Alignment.center,
+          padding: EdgeInsets.only(
+            bottom: pinPrimaryButton ? _buttonSize.height + _panelInset : 0,
+          ),
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(_panelInset),
             child: Stack(
               clipBehavior: Clip.none,
               children: [
                 Opacity(
-                  opacity: _dimmed ? 0.25 : 1.0,
+                  opacity: panelOpacity,
                   child: Container(
                     padding: const EdgeInsets.all(28),
                     width: double.infinity,
@@ -353,17 +366,7 @@ class _ScoringViewState extends State<ScoringView> {
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            ElevatedButton(
-                              key: const Key('scoreContinue'),
-                              style: AppButtons.primary(
-                                minimumSize: _buttonSize,
-                              ),
-                              onPressed: locked || (ready && !hasMore)
-                                  ? null
-                                  : _advance,
-                              child: Text(label,
-                                  style: const TextStyle(fontSize: 18)),
-                            ),
+                            if (!pinPrimaryButton) primaryButton,
                             if (!gameOver &&
                                 widget.autoContinue &&
                                 (widget.onScoreHold == null ||
@@ -422,6 +425,16 @@ class _ScoringViewState extends State<ScoringView> {
             ),
           ),
         ),
+        // Keep the final button tappable while the standings animate or scroll.
+        if (pinPrimaryButton)
+          Positioned(
+            bottom: _panelInset,
+            left: 0,
+            right: 0,
+            child: Center(
+              child: Opacity(opacity: panelOpacity, child: primaryButton),
+            ),
+          ),
       ],
     );
   }
