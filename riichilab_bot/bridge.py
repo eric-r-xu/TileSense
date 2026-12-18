@@ -183,6 +183,13 @@ async def main():
             await asyncio.sleep(backoff)
             backoff = min(backoff * 2, 120)
             continue
+        if error is not None and 'already connected' in error:
+            # After a dropped connection the server keeps the game going (the
+            # rest plays as defaults) and refuses a second connection until it
+            # ends: wait it out, then queue again.
+            print(f'server: {error}; retrying in 60 s', file=sys.stderr, flush=True)
+            await asyncio.sleep(60)
+            continue
         if error is not None:
             sys.exit(f'server: {error}')
         if args.endpoint == 'validate':
