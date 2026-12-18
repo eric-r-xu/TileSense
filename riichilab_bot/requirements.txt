@@ -1,0 +1,4 @@
+# The bridge to RiichiLab (riichi.dev). Python 3.12+. Mortal itself runs in
+# mortal_sidecar/ with that folder's requirements.
+riichienv==0.4.12
+websockets==17.4

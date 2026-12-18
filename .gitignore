@@ -41,3 +41,7 @@ AGENTS.md
 # Local MCP tooling
 .mcp.json
 .playwright-mcp/
+
+# RiichiLab bot tokens and the bridge venv
+riichilab_bot/.env
+riichilab_bot/.venv/
