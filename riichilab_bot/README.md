@@ -64,8 +64,11 @@ bots, and passing activates the bot:
 ```
 
 Play ranked games. Each bridge queues again after every game until Ctrl-C.
-`caffeinate` keeps the Mac awake. A dropped connection is not penalized, but
-the rest of that game plays out as tsumogiri:
+`caffeinate -i` only prevents idle sleep. **Closing the lid still puts the Mac
+to sleep** (unless it is in clamshell mode with an external display). While it
+sleeps, every move defaults to tsumogiri or pass, and the connection drops. A
+dropped game is not penalized, but the rest of it plays out as tsumogiri.
+After a drop, the bridge waits for that game to end, then queues again:
 
 ```sh
 caffeinate -i .venv/bin/python bridge.py --mode 4p --sidecar http://127.0.0.1:8792 --token-env NAGOMI_TOKEN
