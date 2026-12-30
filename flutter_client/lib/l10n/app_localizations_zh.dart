@@ -366,6 +366,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mobilePrivacyPolicy => '移动版隐私政策';
 
   @override
+  String get rateApp => '为 TileSense 评分';
+
+  @override
+  String get sendFeedback => '发送反馈';
+
+  @override
   String get builtWithFlutter => '使用 Flutter 构建';
 
   @override
@@ -3798,6 +3804,12 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get mobilePrivacyPolicy => '行動版隱私權政策';
+
+  @override
+  String get rateApp => '為 TileSense 評分';
+
+  @override
+  String get sendFeedback => '傳送意見回饋';
 
   @override
   String get builtWithFlutter => '使用 Flutter 建構';

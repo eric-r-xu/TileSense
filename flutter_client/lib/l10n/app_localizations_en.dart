@@ -374,6 +374,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mobilePrivacyPolicy => 'Mobile privacy policy';
 
   @override
+  String get rateApp => 'Rate TileSense';
+
+  @override
+  String get sendFeedback => 'Send feedback';
+
+  @override
   String get builtWithFlutter => 'Built with Flutter';
 
   @override

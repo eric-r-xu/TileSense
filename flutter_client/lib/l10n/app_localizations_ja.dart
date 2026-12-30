@@ -370,6 +370,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get mobilePrivacyPolicy => 'モバイル版プライバシーポリシー';
 
   @override
+  String get rateApp => 'TileSense を評価';
+
+  @override
+  String get sendFeedback => 'フィードバックを送信';
+
+  @override
   String get builtWithFlutter => 'Flutter で作成';
 
   @override

@@ -377,6 +377,12 @@ class AppLocalizationsPt extends AppLocalizations {
       'Política de privacidade para dispositivos móveis';
 
   @override
+  String get rateApp => 'Avaliar o TileSense';
+
+  @override
+  String get sendFeedback => 'Enviar feedback';
+
+  @override
   String get builtWithFlutter => 'Feito com Flutter';
 
   @override
