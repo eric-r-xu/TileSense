@@ -2542,9 +2542,44 @@ class _Tagline extends StatelessWidget {
   }
 }
 
+const _supportPage =
+    'https://app.ericrxu.com/static/tilesense-mobile/support.html';
+
+/// Where this build can be rated: the Play listing on Android, the App Store's
+/// review form on iOS, and nowhere elsewhere.
+@visibleForTesting
+Uri? storeReviewUri(TargetPlatform platform) => switch (platform) {
+      TargetPlatform.android => Uri.parse(
+          'https://play.google.com/store/apps/details?id=com.ericrxu.tilesense'),
+      TargetPlatform.iOS => Uri.parse(
+          'https://apps.apple.com/app/id6838486878?action=write-review'),
+      _ => null,
+    };
+
+/// Opens an email to support in the player's mail app, or the support page,
+/// which gives the same address, when there is no mail app to open.
+Future<void> _sendFeedback() async {
+  final mail = Uri(
+    scheme: 'mailto',
+    path: 'support@ericrxu.com',
+    query: 'subject=${Uri.encodeComponent('TileSense feedback')}',
+  );
+  var opened = false;
+  try {
+    opened = await launchUrl(mail, mode: LaunchMode.externalApplication);
+  } on Exception {
+    opened = false;
+  }
+  if (!opened) {
+    await launchUrl(Uri.parse(_supportPage),
+        mode: LaunchMode.externalApplication);
+  }
+}
+
 /// The source on GitHub and the "Built with Flutter" logo, at the right end of
 /// the icons under the buttons: links out of the app rather than controls of
 /// it, so they stay away from the table, where a phone's Menu button now sits.
+/// In the store builds they follow ways to rate the app and to send feedback.
 class _Credits extends StatelessWidget {
   const _Credits();
 
@@ -2554,6 +2589,26 @@ class _Credits extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (!kIsWeb)
+              if (storeReviewUri(defaultTargetPlatform) case final review?)
+                IconButton(
+                  key: const Key('rateLink'),
+                  tooltip: context.l10n.rateApp,
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.star_outline, size: 22),
+                  color: Colors.white54,
+                  onPressed: () =>
+                      launchUrl(review, mode: LaunchMode.externalApplication),
+                ),
+            if (!kIsWeb)
+              IconButton(
+                key: const Key('feedbackLink'),
+                tooltip: context.l10n.sendFeedback,
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.feedback_outlined, size: 22),
+                color: Colors.white54,
+                onPressed: _sendFeedback,
+              ),
             if (!kIsWeb)
               IconButton(
                 key: const Key('privacyLink'),

@@ -376,6 +376,12 @@ class AppLocalizationsHi extends AppLocalizations {
   String get mobilePrivacyPolicy => 'मोबाइल गोपनीयता नीति';
 
   @override
+  String get rateApp => 'TileSense को रेटिंग दें';
+
+  @override
+  String get sendFeedback => 'फ़ीडबैक भेजें';
+
+  @override
   String get builtWithFlutter => 'Flutter से निर्मित';
 
   @override
