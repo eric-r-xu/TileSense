@@ -11,53 +11,54 @@ is an optional build setting and is disabled in this configuration.
 
 | Field | Copy |
 | --- | --- |
-| Name | TileSense |
+| Name | TileSense: Mahjong Trainer |
 | Google Play category | Game · Board |
-| Google Play short description | Learn and play mahjong with a live discard guide: riichi, Hong Kong and more. |
+| Google Play short description | Learn mahjong & play offline: riichi, Hong Kong, Taiwanese, daily puzzles, guide |
 | Apple primary category | Games · Board |
-| Apple subtitle | Mahjong practice and strategy |
-| Apple keywords | riichi,sanma,shanten,ukeire,tiles,discard,puzzle,hong kong,taiwanese,sichuan,fuzhou,mcr |
+| Apple subtitle | Learn Riichi, Hong Kong & more |
+| Apple keywords | sanma,japanese,chinese,taiwanese,sichuan,mcr,majong,mah,jong,offline,tile,puzzle,strategy,麻将 |
 | Public support email | support@ericrxu.com |
 | Support URL | https://app.ericrxu.com/static/tilesense-mobile/support.html |
 | Mobile privacy policy URL | https://app.ericrxu.com/static/tilesense-mobile/privacy.html |
 
+### Apple promotional text
+
+Not sure which tile to discard? Get live advice as you play, solve five new puzzles a day and learn seven mahjong variants. No ads or sign-in. Solo play works offline.
+
 ### Full description
 
-TileSense is a mahjong game and trainer for new and experienced players. Play a hand against bots while a live guide shows which discard keeps you closest to a win, which tiles would help your hand and which discards are risky.
+Learn mahjong by playing it. TileSense is a mahjong game and trainer with a live guide that suggests what to discard and shows you why. Try a move, see how it changes your hand, then take it back and try another.
 
-LEARN MAHJONG STEP BY STEP
-• Learn to Play walks you through the goal, the tiles, sets, calls and winning
-• Guided practice hands ask short questions and explain each answer
+NEW TO MAHJONG?
+• Guided practice walks you through building a hand, making calls and recognizing a win
 • A searchable glossary explains terms like pon, chi, kan, riichi and dora
 • A table tour shows what each part of the screen does
 
-PRACTICE WITH A LIVE DISCARD GUIDE
-• See how many tiles you are from winning and how many tiles would improve your hand
-• Compare every discard and see what your hand could score
-• Check how safe each tile is before you discard it
-• Take back a move to try another discard
+LIVE DISCARD GUIDE
+• Get a suggested discard during solo play, using only the tiles you can see
+• Compare how many tiles improve your hand with each choice
+• See what your hand could be worth and how risky a discard might be
 
-DAILY PUZZLE AND HAND BUILDER
-• Solve a new mahjong puzzle every day
-• Set up any hand in the Hand Builder and have the guide score it
+DAILY PUZZLES AND HAND BUILDER
+• Solve five puzzles a day and see why the guide favors one move over another
+• Recreate a tricky hand, add the discards already on the table and compare your options
 
 SEVEN MAHJONG VARIANTS
-• Japanese riichi mahjong
+• Japanese riichi
 • Three-player sanma
-• Hong Kong mahjong
-• Taiwanese 16-tile mahjong
+• Hong Kong
+• Taiwanese 16-tile
 • Mahjong Competition Rules (MCR)
-• Sichuan mahjong
-• Fuzhou mahjong
+• Sichuan bloody-battle
+• Fuzhou Gold Rush
+Each has its own rules and scoring.
 
-PLAY WITH FRIENDS
-• Create a private room and share its code
+PLAY SOLO OR WITH FRIENDS
+• Play full games offline against bots
+• Share a room code to meet friends at a private online table
 • Bots fill any empty seats
-• Single-player works offline. Online rooms need an internet connection.
 
-NO SIGN-IN OR ADS
-• No sign-in, ads or in-app purchases
-• Available in English, Japanese, Simplified Chinese, Traditional Chinese, Hindi, Spanish and Portuguese
+No ads, sign-in or in-app purchases. Available in English, Japanese, Simplified and Traditional Chinese, Hindi, Spanish and Portuguese.
 
 ### Release notes
 
